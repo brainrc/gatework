@@ -119,6 +119,7 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
 | `tasks[].status` | `todo` `in_progress` `review` `done` `blocked` |
 | `living` | areas the run's delta changed (`["cli"]`), `[]` for `None.`; absent before the document stage |
 | `review_context` | fallback only: `fresh` (review ran in a new session) or `shared`; absent in subagent mode |
+| `approvals` | `{run, steps, at, sig}`, written only by `brainrc gate approve` after a gate (signed with a key the guard keeps); never write or edit it. The guard lets each step run once, for 24 hours |
 | `blocked` | `null` or `{ "reason": "...", "stage": "...", "task": "T2", "since": "<ISO>" }` |
 
 Rules:

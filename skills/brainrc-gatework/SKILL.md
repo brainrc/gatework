@@ -153,7 +153,11 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
    `scripts/unavailable_gates.py check` passes (`extensions.md` § Unavailable gates).
 2. After approval (or, in an `auto` run, when no hard stop stands: § Auto mode), and only then: push the branch, open the PR from `pr-body.md` using
    the ticket connector's `link_pr`, post `ticket-comment.md`, transition the ticket.
-   Record `metrics.pr_opened_at` from `date -u` when the PR opens.
+   Record `metrics.pr_opened_at` from `date -u` when the PR opens. On a gate approval, first run
+   `brainrc gate approve '<push>' '<pr create>'`, each exactly as you will run it, if
+   `brainrc gate --help` works: the guard asks the user once for it (a tool that can't ask refuses
+   it; then show the command for the user to run), then lets each step through once
+   (references/state.md, `approvals`). Never write `approvals` yourself.
 3. Write `retro.md` from the template: fill metrics from state, ask the three reflection
    questions (answers optional), propose improvements. Then enter `watch` per
    `watch.md` § Enter, or set `stage: done`.
