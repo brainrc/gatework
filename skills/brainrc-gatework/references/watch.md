@@ -115,7 +115,7 @@ git diff <base>...<watch.head_sha> --name-only> <the task's files>`. `--draft` o
 says the PR is a draft. On `skip`, record the head sha in `gates.push_sha`, push it as below with no gate, set
 `gates.push: skipped`, and append to `log.md` `## engine · Push gate · skipped (low risk)` with the
 sha, the paths, and the check or thread each commit fixes. On `gate: <reason>`, present the gate as
-usual and give the reason in its summary. A pass with any reply, or whose fix changes only tests,
+usual and give the reason in its summary. A pass with any reply, or whose fix changes any test,
 always presents the gate.
 
 Set `gates.push` to `pending` for each push or reply. Present one gate per pass, per

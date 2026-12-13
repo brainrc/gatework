@@ -75,9 +75,12 @@ class PushTest(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertTrue(risk_gates.push(*args).startswith("gate: "))
 
-    def test_a_fix_with_code_and_tests_may_skip(self):
+    def test_a_fix_that_also_changes_a_test_asks(self):
         self.assertEqual(risk_gates.push("low", "low", True, ["docs/a.md", "tests/test_a.py"],
-                                         ["docs/a.md", "tests/test_a.py"], {"tests/test_a.py"}), "skip")
+                                         ["docs/a.md", "tests/test_a.py"], {"tests/test_a.py"}),
+                         "gate: the fix changes tests: tests/test_a.py")
+        self.assertEqual(risk_gates.push("low", "low", True, ["docs/a.md"], ["docs/a.md", "tests/test_a.py"],
+                                         {"tests/test_a.py"}), "skip")
 
     def test_test_paths_come_from_brainrcs_tests_class(self):
         tmp = Path(tempfile.mkdtemp())
@@ -89,7 +92,7 @@ class PushTest(unittest.TestCase):
         self.assertEqual(risk_gates.test_paths(str(tmp / "missing.json")), set())
         code, out = CliTest.run_script(self, "push", "--before", str(after), "--after", str(after), "--draft",
                                        "--fix", "tests/test_a.py", "--scope", "tests/test_a.py")
-        self.assertEqual((code, out), (0, "gate: the fix changes only tests\n"))
+        self.assertEqual((code, out), (0, "gate: the fix changes tests: tests/test_a.py\n"))
 
 
 class CliTest(unittest.TestCase):

@@ -9,5 +9,5 @@ bump: patch
   and the size alone decides, as before.
 - On a low-risk run, an in-scope fix to the run's own draft PR pushes during `watch` without the
   Push gate, logged in `log.md` (brainrc/brainrc#421). `risk_gates.py push` decides: a fix that
-  raises the diff's risk, touches a path outside the run's diff, changes only tests, or comes with a
+  raises the diff's risk, touches a path outside the run's diff, changes a test, or comes with a
   review reply asks.

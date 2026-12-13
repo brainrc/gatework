@@ -17,7 +17,7 @@ follow sizing.md's mask for the size.
 `push` prints `skip` or `gate: <reason>`. A fix skips the Push gate only when the run was low risk
 when sized and is still low with the fix (`--after`, the branch's whole diff), the PR is the run's
 own draft (`--draft`), every path the fix touches (`--fix`) is already in the PR's diff or the
-task's files (`--scope`), and the fix isn't tests alone (a test change can hide a failing check;
+task's files (`--scope`), and the fix touches no test (a test change can hide a failing check;
 brainrc's `tests` class in `--after` says which paths are tests). Replies to review threads always
 go through the gate. Exit 0, or 2 on a
 usage error. Stdlib only, Python 3.11+.
@@ -85,8 +85,9 @@ def push(before: str, after: str, draft: bool, fix: list[str], scope: list[str],
         return "gate: no fix commit to push"
     if outside:
         return "gate: the fix touches paths outside the run's diff: " + ", ".join(outside)
-    if set(fix) <= tests:
-        return "gate: the fix changes only tests"
+    touched = sorted(set(fix) & tests)
+    if touched:
+        return "gate: the fix changes tests: " + ", ".join(touched)
     return "skip"
 
 
