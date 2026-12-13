@@ -77,11 +77,11 @@ mode (`efficiency.md`). Without it, everything above applies unchanged.
    Once the run exists (after intake, and on resume), run
    `python3 <skill>/scripts/active_run.py write <worktree>/specs/<slug>` (`state.md` § Active run pointer).
    Every stage runs in `state.worktree`, never in the main checkout.
-2. **Size, mode, domains, targets.** Classify size (`sizing.md`), pick mode (`efficiency.md`),
+2. **Size, risk, mode, domains, targets.** Classify size and risk (`sizing.md` § Risk), pick mode (`efficiency.md`),
    detect domains. If any domain needs a live environment for evidence (plan, cluster diff, AWS
    reads), ask which target is allowed (`guardrails.md` § Environments; default: offline only).
    State all of it in one line, save state.
-3. **Run the stages** in the size's stage mask. After each stage: update `state.json`,
+3. **Run the stages** in the stage mask `risk_gates.py mask` gives for the size and risk. After each stage: update `state.json`,
    record `metrics.stage_started_at` (from `date -u`, never estimated). Before the Spec gate, run
    `living_specs.py check` on `spec.md` and fix any error first. If the stage ends in a gate, make a checkpoint
    commit (`state.md` § Rules), present the gate (`lifecycle.md` § Gate presentation), record
