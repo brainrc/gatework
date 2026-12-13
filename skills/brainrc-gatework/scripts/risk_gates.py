@@ -16,8 +16,10 @@ follow sizing.md's mask for the size.
 
 `push` prints `skip` or `gate: <reason>`. A fix skips the Push gate only when the run was low risk
 when sized and is still low with the fix (`--after`, the branch's whole diff), the PR is the run's
-own draft (`--draft`), and every path the fix touches (`--fix`) is already in the PR's diff or the
-task's files (`--scope`). Replies to review threads always go through the gate. Exit 0, or 2 on a
+own draft (`--draft`), every path the fix touches (`--fix`) is already in the PR's diff or the
+task's files (`--scope`), and the fix isn't tests alone (a test change can hide a failing check;
+brainrc's `tests` class in `--after` says which paths are tests). Replies to review threads always
+go through the gate. Exit 0, or 2 on a
 usage error. Stdlib only, Python 3.11+.
 """
 from __future__ import annotations
@@ -39,15 +41,30 @@ GATES = {"trivial": ["deliver"], "small": ["spec", "deliver"], "standard": ["spe
 ORDER = ("trivial", "small", "standard", "large")
 
 
+def verdict(path: str | None) -> dict:
+    """A `brainrc risk --json` file, or {} when there is none or it can't be read."""
+    if not path or path == "-":
+        return {}
+    try:
+        found = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 def level(path: str | None) -> str:
     """The `level` in a `brainrc risk --json` file, or "unknown"."""
-    if not path or path == "-":
-        return "unknown"
-    try:
-        found = json.loads(Path(path).read_text(encoding="utf-8")).get("level")
-    except (OSError, ValueError, AttributeError):
-        return "unknown"
+    found = verdict(path).get("level")
     return found if found in LEVELS else "unknown"
+
+
+def test_paths(path: str | None) -> set[str]:
+    """The paths brainrc's table puts in its `tests` class, from a `brainrc risk --json` file."""
+    paths = set()
+    for reason in verdict(path).get("reasons") or []:
+        if isinstance(reason, dict) and reason.get("class") == "tests":
+            paths.update(p for p in reason.get("paths") or [] if isinstance(p, str))
+    return paths
 
 
 def mask(size: str, risk: str) -> dict:
@@ -55,7 +72,8 @@ def mask(size: str, risk: str) -> dict:
     return {"size": size, "risk": risk, "mask": used, "stages": STAGES[used], "gates": GATES[used]}
 
 
-def push(before: str, after: str, draft: bool, fix: list[str], scope: list[str]) -> str:
+def push(before: str, after: str, draft: bool, fix: list[str], scope: list[str],
+         tests: set[str] = frozenset()) -> str:
     if before != "low":
         return f"gate: the run was sized at {before} risk"
     if after != "low":
@@ -67,6 +85,8 @@ def push(before: str, after: str, draft: bool, fix: list[str], scope: list[str])
         return "gate: no fix commit to push"
     if outside:
         return "gate: the fix touches paths outside the run's diff: " + ", ".join(outside)
+    if set(fix) <= tests:
+        return "gate: the fix changes only tests"
     return "skip"
 
 
@@ -89,7 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "mask":
         print(json.dumps(mask(args.size, level(args.risk))))
     else:
-        print(push(level(args.before), level(args.after), args.draft, args.fix, args.scope))
+        print(push(level(args.before), level(args.after), args.draft, args.fix, args.scope,
+                   test_paths(args.after)))
     return 0
 
 
