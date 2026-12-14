@@ -159,7 +159,7 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
      be listed (put the PR body in `--body-file`). The guard asks the user once, then lets each step
      through once (`state.md`, `approvals`); a tool that can't ask refuses it, so show the command
      for the user to run. MCP steps (Jira's `link_pr`, comment, transition) still ask. An `auto`
-     run skips this, and the guard asks per step as before (#412's auto half comes later). Never
+     run skips this, and the guard asks per step as before (brainrc #412's auto half comes later). Never
      write `approvals` yourself.
    - Push the branch, open the PR from `pr-body.md` using the ticket connector's `link_pr`, post
      `ticket-comment.md`, transition the ticket. Record `metrics.pr_opened_at` from `date -u` when
