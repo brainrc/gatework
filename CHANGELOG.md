@@ -5,6 +5,13 @@ Gatework follows semver. While it is `0.x`, a change that breaks how packs exten
 docs bump PATCH. Each version pins the brainrc core versions it works with in `pack.toml`
 (`requires_core`).
 
+## 0.9.2 (2026-12-14)
+
+- The Deliver stage first records an approved gate's shell steps (push, `gh pr create`,
+  `gh issue comment`, `gh issue edit`) with `brainrc gate approve` when brainrc has it, so the guard
+  asks once for them instead of once per step. MCP steps still ask, and an `auto` run asks per step
+  as before. `state.json` lists `approvals` as written only by that command (brainrc #412).
+
 ## 0.9.1 (2026-11-28)
 
 - The roles check accepts git's stand-in for `roles/` (a plain file holding `../../agents`, what a
