@@ -1,6 +1,7 @@
 ---
 bump: patch
 ---
-- The Deliver stage records the approved push and PR with `brainrc gate approve` when brainrc has
-  it, so the guard asks once for the gate's steps instead of once per step; `state.json` documents
-  the signed `approvals` record that command writes (brainrc #412).
+- The Deliver stage first records an approved gate's shell steps (push, `gh pr create`,
+  `gh issue comment`, `gh issue edit`) with `brainrc gate approve` when brainrc has it, so the guard
+  asks once for them instead of once per step. MCP steps still ask, and an `auto` run asks per step
+  as before. `state.json` lists `approvals` as written only by that command (brainrc #412).

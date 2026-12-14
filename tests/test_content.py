@@ -222,6 +222,15 @@ def domain_skills() -> set[str]:
 
 
 class TriggerCasesTest(unittest.TestCase):
+    def test_deliver_and_state_agree_on_gate_approvals(self):
+        skill = body("brainrc-gatework")
+        deliver = skill[skill.index("## Deliver stage"):skill.index("## Auto mode")]
+        step2 = deliver[deliver.index("\n2. "):deliver.index("\n3. ")]
+        self.assertIn("brainrc gate approve", step2)
+        self.assertLess(step2.index("brainrc gate approve"), step2.index("Push the branch"))
+        state = (SKILLS / "brainrc-gatework/references/state.md").read_text()
+        self.assertRegex(state, r"\| `approvals` \| Written only by `brainrc gate approve`")
+
     def test_every_domain_skill_has_a_positive_and_a_negative_trigger(self):
         cases = tomllib.loads((ROOT / "evals/triggers.toml").read_text())["case"]
         skills = domain_skills()

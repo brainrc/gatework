@@ -151,13 +151,19 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
    not applicable, or not run, and the findings of pack reviewers without veto, as advisory.
    Pack Unavailable gates are listed as `not run, unavailable`, after
    `scripts/unavailable_gates.py check` passes (`extensions.md` § Unavailable gates).
-2. After approval (or, in an `auto` run, when no hard stop stands: § Auto mode), and only then: push the branch, open the PR from `pr-body.md` using
-   the ticket connector's `link_pr`, post `ticket-comment.md`, transition the ticket.
-   Record `metrics.pr_opened_at` from `date -u` when the PR opens. On a gate approval, first run
-   `brainrc gate approve '<push>' '<pr create>'`, each exactly as you will run it, if
-   `brainrc gate --help` works: the guard asks the user once for it (a tool that can't ask refuses
-   it; then show the command for the user to run), then lets each step through once
-   (references/state.md, `approvals`). Never write `approvals` yourself.
+2. After approval (or, in an `auto` run, when no hard stop stands: § Auto mode), and only then:
+   - **On a gate approval, first**, if `brainrc gate --help` works, run `brainrc gate approve` with
+     each outward step that is one shell command (the push, `gh pr create`, `gh issue comment`,
+     `gh issue edit`), exactly as you will run it. Pass each as one argument in single quotes,
+     writing a `'` inside as `'\''`; a step with `;`, `&&`, `|`, `$`, a redirect or a backtick can't
+     be listed (put the PR body in `--body-file`). The guard asks the user once, then lets each step
+     through once (`state.md`, `approvals`); a tool that can't ask refuses it, so show the command
+     for the user to run. MCP steps (Jira's `link_pr`, comment, transition) still ask. An `auto`
+     run skips this, and the guard asks per step as before (#412's auto half comes later). Never
+     write `approvals` yourself.
+   - Push the branch, open the PR from `pr-body.md` using the ticket connector's `link_pr`, post
+     `ticket-comment.md`, transition the ticket. Record `metrics.pr_opened_at` from `date -u` when
+     the PR opens.
 3. Write `retro.md` from the template: fill metrics from state, ask the three reflection
    questions (answers optional), propose improvements. Then enter `watch` per
    `watch.md` § Enter, or set `stage: done`.
