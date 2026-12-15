@@ -5,6 +5,13 @@ Gatework follows semver. While it is `0.x`, a change that breaks how packs exten
 docs bump PATCH. Each version pins the brainrc core versions it works with in `pack.toml`
 (`requires_core`).
 
+## 0.9.4 (2026-12-15)
+
+- New `brainrc-correct` skill: turns a correction into the smallest lasting fix, a check first, then
+  a rule line or a skill edit, proven on the past case and proposed as a draft for approval.
+  Adapted, with credit, from Cursor's pstack (MIT). The Deliver retro proposes one for a correction
+  the user made (brainrc#432).
+
 ## 0.9.3 (2026-12-15)
 
 - `pack.toml` pins the pack API with `requires_api = "^1"`, so core 0.9 and later still load Gatework;
