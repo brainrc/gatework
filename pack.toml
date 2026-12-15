@@ -6,6 +6,7 @@ name = "gatework"
 prefix = "brainrc-"
 id = "brainrc/gatework"
 description = "spec-driven work from a ticket to a reviewed PR"
-requires_core = ">=0.7, <0.9"
+requires_api = "^1"  # pack API 1, which core content releases never move
+requires_core = ">=0.7, <0.9"  # for cores 0.8.39 and older, which ignore requires_api
 max_always_tokens = 3000
 validator = "validator.py"  # its own checks and the extensions.md render (brainrc's docs/packs.md)
