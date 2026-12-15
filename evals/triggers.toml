@@ -34,3 +34,13 @@ forbid = ["brainrc-ci-pipelines"]
 prompt = "Explain in the README how our team names git branches."
 expect = []
 forbid = ["brainrc-observability", "brainrc-scripting"]
+
+[[case]]
+prompt = "You keep force-pushing to my branch. Stop doing that, and make sure it doesn't happen again."
+expect = ["brainrc-correct"]
+forbid = ["brainrc-commit-message"]
+
+[[case]]
+prompt = "Correct the typo in the README's install section."
+expect = []
+forbid = ["brainrc-correct"]

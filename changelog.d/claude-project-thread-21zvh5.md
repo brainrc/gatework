@@ -1,5 +1,7 @@
 ---
 bump: patch
 ---
-- `pack.toml` pins the pack API with `requires_api = "^1"`, so core 0.9 and later still load Gatework;
-  `requires_core` stays only for cores 0.8.39 and older, which don't read `requires_api`.
+- New `brainrc-correct` skill: turns a correction into the smallest lasting fix, a check first, then
+  a rule line or a skill edit, proven on the past case and proposed as a draft for approval.
+  Adapted, with credit, from Cursor's pstack (MIT). The Deliver retro proposes one for a correction
+  the user made (brainrc#432).
