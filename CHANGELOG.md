@@ -5,6 +5,11 @@ Gatework follows semver. While it is `0.x`, a change that breaks how packs exten
 docs bump PATCH. Each version pins the brainrc core versions it works with in `pack.toml`
 (`requires_core`).
 
+## 0.9.3 (2026-12-15)
+
+- `pack.toml` pins the pack API with `requires_api = "^1"`, so core 0.9 and later still load Gatework;
+  `requires_core` stays only for cores 0.8.39 and older, which don't read `requires_api`.
+
 ## 0.9.2 (2026-12-14)
 
 - The Deliver stage first records an approved gate's shell steps (push, `gh pr create`,
