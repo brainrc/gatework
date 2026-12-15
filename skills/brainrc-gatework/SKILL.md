@@ -165,7 +165,8 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
      `ticket-comment.md`, transition the ticket. Record `metrics.pr_opened_at` from `date -u` when
      the PR opens.
 3. Write `retro.md` from the template: fill metrics from state, ask the three reflection
-   questions (answers optional), propose improvements. Then enter `watch` per
+   questions (answers optional), propose improvements (a correction the user made: the
+   brainrc-correct skill's fix, as a proposal). Then enter `watch` per
    `watch.md` § Enter, or set `stage: done`.
 
 ## Auto mode
