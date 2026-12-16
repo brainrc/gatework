@@ -5,7 +5,7 @@ description: Ticket connector for Jira issues through an Atlassian MCP server. F
 
 # brainrc-ticket-jira
 
-Implements the ticket connector interface: `fetch`, `list`, `comment`, `transition`, `link_pr`.
+Implements the ticket connector interface: `fetch`, `list`, `next`, `comment`, `transition`, `link_pr`.
 Uses the Atlassian MCP tools (`getJiraIssue`, `searchJiraIssuesUsingJql`,
 `addCommentToJiraIssue`, `getTransitionsForJiraIssue`, `transitionJiraIssue`, `editJiraIssue`,
 `atlassianUserInfo`, `getAccessibleAtlassianResources`). Server prefixes vary by install
@@ -65,6 +65,16 @@ questions, not the plan.
 
 `searchJiraIssuesUsingJql` with the JQL the user gave (or `parent = <EPIC> ORDER BY rank`),
 fields `summary,status,assignee,labels` only. Fetch full issues one at a time when needed.
+
+## next (read-only, optional)
+
+`searchJiraIssuesUsingJql`, two queries, first hit wins (`<P>` is each key prefix in `refs`;
+add `AND labels = <ready_label>` when it is set):
+1. `project in (<P>) AND assignee is EMPTY AND statusCategory = "To Do" AND sprint in openSprints() ORDER BY Rank ASC`
+2. the same without the sprint clause and with `AND (sprint is EMPTY OR sprint not in openSprints())`
+
+Return `jira:<KEY>` of the first, or `none`. Ask once if `refs` is the default `["*-*"]`: the
+query needs real project keys.
 
 ## claim (outward: intake, only with approval)
 

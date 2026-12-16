@@ -1,7 +1,7 @@
 ---
 name: brainrc-work
 description: Take a work item from ticket to reviewed PR with Gatework (gh:<n>, jira:<KEY-n>, issue URL, local:<path>, free text, or --campaign <epic>)
-argument-hint: <gh:42 | jira:PROJ-7 | issue URL | local:path.md | free text | --campaign <epic|query>> [--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto]
+argument-hint: <gh:42 | jira:PROJ-7 | issue URL | local:path.md | free text | --campaign <epic|query> | --next [github|jira|local:<dir>]> [--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto]
 disable-model-invocation: true
 ---
 
@@ -16,6 +16,10 @@ If `--campaign` is given, run campaign mode (`brainrc-gatework` `references/camp
 epic, query, or list of refs; `--dry-run` stops at the Campaign gate. `--shape playbook|ordered`
 overrides the detected shape. `--campaign <ref>` on an existing ordered campaign resumes it
 (`campaign.md` § Ordered shape).
+If `--next` is given, call the ticket connector's `next` (the one named after the flag, else the
+configured ticket connector, else ask which) and work on the ref it returns as if I had typed it.
+`none` means nothing is ready: say so and stop. A connector without `next`: say it can't pick the
+next ticket and stop. Never claim or start a ticket `next` didn't return.
 Stop at every gate for my approval. Never push, open PRs, or update the ticket before the
 Deliver gate is approved.
 If `--auto` is given, run without gate stops instead (`brainrc-gatework` SKILL.md § Auto mode): hard stops
