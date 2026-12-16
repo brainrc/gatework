@@ -1,7 +1,7 @@
 ---
 name: brainrc-work
 description: Take a work item from ticket to reviewed PR with Gatework (gh:<n>, jira:<KEY-n>, issue URL, local:<path>, free text, or --campaign <epic>)
-argument-hint: <gh:42 | jira:PROJ-7 | issue URL | local:path.md | free text | --campaign <epic|query> | --next [github|jira|local:<dir>]> [--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto]
+argument-hint: <gh:42 | jira:PROJ-7 | issue URL | local:path.md | free text | --campaign <epic|query> | --next [github|jira|local:<dir>]> [--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto] [--budget tokens=N,usd=X,minutes=N]
 disable-model-invocation: true
 ---
 
@@ -20,6 +20,8 @@ If `--next` is given, call the ticket connector's `next` (the one named after th
 configured ticket connector, else ask which) and work on the ref it returns as if I had typed it.
 `none` means nothing is ready: say so and stop. A connector without `next`: say it can't pick the
 next ticket and stop. Never claim or start a ticket `next` didn't return.
+`--budget` sets the run's budget (a campaign's, with `--campaign`): `brainrc-gatework`
+`references/guardrails.md` § Budgets.
 Stop at every gate for my approval. Never push, open PRs, or update the ticket before the
 Deliver gate is approved.
 If `--auto` is given, run without gate stops instead (`brainrc-gatework` SKILL.md § Auto mode): hard stops

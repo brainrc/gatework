@@ -120,7 +120,8 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
 | `living` | areas the run's delta changed (`["cli"]`), `[]` for `None.`; absent before the document stage |
 | `review_context` | fallback only: `fresh` (review ran in a new session) or `shared`; absent in subagent mode |
 | `approvals` | Written only by `brainrc gate approve` (Deliver step 2); never write or edit it |
-| `blocked` | `null` or `{ "reason": "...", "stage": "...", "task": "T2", "since": "<ISO>" }` |
+| `blocked` | `null` or `{ "reason": "...", "stage": "...", "task": "T2", "since": "<ISO>" }`; a run budget stop's reason starts `budget:` |
+| `budget` | `{ "tokens", "usd", "minutes" }` (any of them) and `"source"`: `flag`, `machine`, `pack` or `default` ([guardrails.md](guardrails.md#budgets)) |
 
 Rules:
 - Write `state.json` **after every state change**, before starting the next action,

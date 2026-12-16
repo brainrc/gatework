@@ -22,7 +22,8 @@ KNOWLEDGE = ("observability", "scripting")  # auto-triggered domain skills
 ARGUMENT_HINTS = {
     "work": "<gh:42 | jira:PROJ-7 | issue URL | local:path.md | free text | --campaign <epic|query> "
             "| --next [github|jira|local:<dir>]> "
-            "[--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto]",
+            "[--local] [--batch-size N] [--dry-run] [--shape playbook|ordered] [--auto] "
+            "[--budget tokens=N,usd=X,minutes=N]",
     "review": "[extra focus]",
     "plan": "<topic> [--web] [--dry-run] [--oneshot] [--local]",
 }

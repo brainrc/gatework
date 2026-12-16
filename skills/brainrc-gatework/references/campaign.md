@@ -110,6 +110,7 @@ parameter table. `campaign.json` is saved after ordering, before the gate.
 
 ```json
 { "ref": "<ref as given>", "shape": "ordered", "dependency_source": "<source>", "started_at": "<ISO>",
+  "budget": { "minutes": 600 },
   "delivery": "sequential",
   "members": [ { "ref": "<ref>", "order": 1, "depends_on": [], "status": "delivered",
                  "slug": "<slug>", "branch": "<slug>",

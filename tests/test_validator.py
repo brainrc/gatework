@@ -388,6 +388,38 @@ class ReviewersTest(PackCase):
         self.assertEqual(VALIDATOR.GATEWORK_AGENTS, {f.stem for f in (ROOT / "agents").glob("*.md")})
 
 
+class BudgetTest(PackCase):
+    """#20: packs and this machine set a default run budget."""
+
+    sync = ExtensionsTest.sync
+
+    def test_a_pack_budget_validates_and_renders_the_smallest_limit(self):
+        self.acme(PACK_TOML.replace("[extensions.gatework]\n",
+                                    "[extensions.gatework]\nbudget = { minutes = 90, usd = 5 }\n"))
+        code, out = self.validate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("| minutes | 90 | acme |", self.sync())
+        ext = VALIDATOR.render_extensions([("acme", {"budget": {"minutes": 90, "usd": 5}}),
+                                           ("beta", {"budget": {"minutes": 60}})])
+        self.assertIn("| minutes | 60 | acme, beta |", ext)
+        self.assertIn("| usd | 5 | acme |", ext)
+        self.assertNotIn("| tokens", ext)
+
+    def test_no_section_without_a_budget(self):
+        self.acme()
+        self.assertNotIn("## Budget", self.sync())
+
+    def test_bad_budgets_fail(self):
+        for budget in ({}, {"hours": 1}, {"minutes": 0}, {"usd": "5"}, {"tokens": True}, [60]):
+            with self.subTest(budget=budget):
+                self.assertEqual(VALIDATOR.check_extensions({"budget": budget}, "w", set(), set()),
+                                 ["w: budget must be a table of tokens, usd and minutes, each more than 0"])
+
+    def test_this_machine_may_set_a_budget(self):
+        self.assertEqual(VALIDATOR.check_extensions({"budget": {"minutes": 30}}, "~/brainrc/brainrc.local.toml",
+                                                    set(), set()), [])
+
+
 class RunModeTest(PackCase):
     """#144: a pack, or this machine, sets the execution mode without a rule over Gatework's."""
 
@@ -422,9 +454,9 @@ class RunModeTest(PackCase):
                                              "reviewers": []}, where, set(), set())
         self.assertEqual(errors, [
             f"{where}: [extensions.gatework] `reviewers` belongs in a pack; this machine sets only "
-            "forbid_writing_subagents, mode",
+            "budget, forbid_writing_subagents, mode",
             f"{where}: [extensions.gatework] `unavailable_gates` belongs in a pack; this machine sets only "
-            "forbid_writing_subagents, mode"])
+            "budget, forbid_writing_subagents, mode"])
 
     def test_this_machine_sets_it_through_core(self):
         """Core 0.8.30 reads brainrc.local.toml's [extensions.gatework] and checks it here."""
