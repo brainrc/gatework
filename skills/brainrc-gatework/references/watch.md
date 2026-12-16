@@ -152,3 +152,6 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    unless already present; fill CI failures (own / external from `watch.ci_failures`), review
    rounds, and what reviewers caught that the run's own reviewers missed (or none).
 5. `stage: done` last (`stage: measure` when the spec has success measures: [measure.md](measure.md)), then the usual done checkpoint (`lifecycle.md` step 7).
+6. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`.
+   Its branch and commits stay. Exit 1 means uncommitted work: show the files and ask the user;
+   never `--force`. A closed, unmerged PR's run is cleaned up the same way.

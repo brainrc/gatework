@@ -74,6 +74,12 @@ For each member in the batch (default size 3):
 3. Write the drafts. Every PR body links the parent ticket and its sibling PRs: reviewers
    approve visibly identical siblings faster.
 
+**Concurrent members.** With subagents (subagent mode), the members of a batch run at the same time,
+each a normal run in its own worktree (`run_worktree.py open`, from the default branch), as far as
+the run budget allows: the campaign's `budget` covers them together (`guardrails.md` § Budgets).
+Only the engine writes `campaign.json`, after each member's handoff. In inline or fallback mode they
+run one after another.
+
 **Batch Deliver gate ⛔:** one gate for the batch, listing every outward action for every
 member verbatim. After approval, deliver each member through its connector. One PR per member.
 
@@ -140,7 +146,9 @@ which lists the offending links. The gate states the shape, the order, and the s
 **Build.** Each child is a normal run: own `specs/<slug>/`, its own Spec and Plan gates
 presented (the Campaign gate does not stand in for them), implement, verify. Child N's branch
 starts from child N-1's branch (child 1 from the default branch). Each child gets its own
-worktree via `run_worktree.py open` with that `--base`.
+worktree via `run_worktree.py open` with that `--base`. Each child builds on the one before,
+so ordered children run one after another; independent tickets run at the same time in the playbook
+shape (§ 4).
 Writes to `specs/campaign-<slug>/` happen in the worktree of the child branch in progress.
 From the Deliver gate on, they happen in the stack tip's.
 The campaign gate's writes made before child 1 go in child 1's worktree once it is opened.

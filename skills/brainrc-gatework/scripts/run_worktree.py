@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Open the git worktree a Gatework run works in, outside the main checkout.
+"""Open, list and remove the git worktrees Gatework runs work in, outside the main checkout.
 
 Usage:
   run_worktree.py open <slug> --branch <branch> [--base <base>]
+  run_worktree.py list
+  run_worktree.py remove <slug>
 
 The path is `<main parent>/.brainrc-worktrees/<main name>/<slug>`; the main checkout is the first
 entry of `git worktree list`, so this works from inside any worktree. A worktree already on
@@ -10,7 +12,10 @@ entry of `git worktree list`, so this works from inside any worktree. A worktree
 does not exist it is created from --base (intake); without --base (resume) that is an error.
 Prints only the absolute path. Exit 0 ok, 1 refused (main has <branch> checked out, branch missing
 without --base, path taken by something else), 2 if git fails or the arguments are invalid.
-Stdlib only, Python 3.11+.
+`list` prints one line per run worktree: slug, branch, `clean`/`dirty`/`missing`, path.
+`remove` removes a clean run worktree (`git worktree remove`, never `--force`; its branch and every
+commit on it stay) and prunes a missing one. Exit 1, naming the files, when it has uncommitted or
+untracked work: ask the user, never force it. Stdlib only, Python 3.11+.
 """
 from __future__ import annotations
 
@@ -67,6 +72,42 @@ def open_worktree(slug: str, branch: str, base: str | None) -> Path:
     return path
 
 
+def run_home() -> tuple[Path, list[tuple[Path, str]]]:
+    entries = worktrees()
+    main = entries[0][0]
+    return (main.parent / ".brainrc-worktrees" / main.name).resolve(), entries
+
+
+def list_worktrees() -> list[str]:
+    home, entries = run_home()
+    lines = []
+    for wt, ref in entries[1:]:
+        if wt.parent != home:
+            continue
+        if not wt.is_dir():
+            state = "missing"
+        else:
+            state = "dirty" if git("status", "--porcelain", cwd=wt).stdout.strip() else "clean"
+        lines.append(f"{wt.name}\t{ref.removeprefix('refs/heads/') or '-'}\t{state}\t{wt}")
+    return lines
+
+
+def remove_worktree(slug: str) -> str:
+    home, entries = run_home()
+    path = home / slug
+    if not any(wt == path for wt, _ in entries[1:]):
+        raise Refused(f"{path} is not a run worktree")
+    if not path.is_dir():
+        git("worktree", "prune")
+        return f"pruned {path} (its folder was already gone)"
+    changes = git("status", "--porcelain", cwd=path).stdout.splitlines()
+    if changes:
+        names = ", ".join(line[3:] for line in changes[:10]) + (" ..." if len(changes) > 10 else "")
+        raise Refused(f"{path} has uncommitted work ({names}); ask the user before removing it")
+    git("worktree", "remove", str(path))
+    return f"removed {path}"
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -74,7 +115,22 @@ def main(argv: list[str]) -> int:
     o.add_argument("slug")
     o.add_argument("--branch", required=True)
     o.add_argument("--base", help="create the branch from this ref if it does not exist")
+    sub.add_parser("list", help="list the run worktrees with branch and state")
+    r = sub.add_parser("remove", help="remove a clean run worktree; its branch stays")
+    r.add_argument("slug")
     args = parser.parse_args(argv)
+    if args.cmd in ("list", "remove"):
+        if args.cmd == "remove" and (not SLUG.fullmatch(args.slug) or ".." in args.slug):
+            parser.error(f"invalid slug {args.slug!r}")
+        try:
+            print("\n".join(list_worktrees() if args.cmd == "list" else [remove_worktree(args.slug)]))
+        except Refused as e:
+            print(f"ERROR {e}", file=sys.stderr)
+            return 1
+        except (RuntimeError, OSError) as e:
+            print(f"ERROR {e}", file=sys.stderr)
+            return 2
+        return 0
     if not SLUG.fullmatch(args.slug) or ".." in args.slug:
         parser.error(f"invalid slug {args.slug!r}")
     if args.base is not None and args.base.startswith("-"):

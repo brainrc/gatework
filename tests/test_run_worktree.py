@@ -60,6 +60,47 @@ class RunWorktreeTest(unittest.TestCase):
         return subprocess.run([*cmd, *extra], cwd=cwd or self.main, capture_output=True, text=True,
                               env=env or clean_env())
 
+    def call(self, *args: str):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.main, capture_output=True,
+                              text=True, env=clean_env())
+
+    def test_list_names_each_run_worktree_and_its_state(self):
+        wt = self.opened()
+        self.assertEqual(self.open(slug="s2", branch="feat/s2").returncode, 0)
+        (wt / "wip.txt").write_text("x\n")
+        r = self.call("list")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines(), [f"s1\tfeat/s1\tdirty\t{wt}",
+                                                 f"s2\tfeat/s2\tclean\t{self.wt_root / 's2'}"])
+
+    def test_remove_takes_a_clean_worktree_and_keeps_its_branch(self):
+        wt = self.opened()
+        (wt / "f.txt").write_text("x\n")
+        self.git(wt, "add", "-A")
+        self.git(wt, "commit", "-q", "-m", "work")
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(wt.exists())
+        self.assertIn("work", self.git(self.main, "log", "--oneline", "feat/s1"))
+
+    def test_remove_refuses_uncommitted_or_untracked_work(self):
+        wt = self.opened()
+        (wt / "new.txt").write_text("x\n")
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("uncommitted work (new.txt)", r.stderr)
+        self.assertTrue((wt / "new.txt").is_file())
+
+    def test_remove_prunes_a_missing_one_and_refuses_others(self):
+        wt = self.opened()
+        shutil.rmtree(wt)
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("pruned", r.stdout)
+        self.assertNotIn(str(wt), self.git(self.main, "worktree", "list"))
+        self.assertEqual(self.call("remove", "nope").returncode, 1)
+        self.assertEqual(self.call("remove", "../proj").returncode, 2)
+
     def test_creates_at_default_path_and_prints_only_path(self):
         r = self.open()
         self.assertEqual(r.returncode, 0, r.stderr)
