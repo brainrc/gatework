@@ -31,8 +31,9 @@ If the repo keeps a rule table (brainrc's `docs/enforcement.md`), add or update 
 
 - For a check: show it fails on the past mistake (the reverted commit, or a fixture of it) and
   passes on the fix. Run the same command CI runs. Do it in a scratch worktree outside the repo
-  (`git worktree add "$(mktemp -d)/prove" HEAD`), then `git worktree remove` it, so the user's
-  tree is left as it was.
+  (`git worktree add "$(mktemp -d)/prove" HEAD`). Whether the proof passes or fails, remove it
+  with `git worktree remove --force <path>` (the new check is untracked, so plain `remove`
+  refuses), so the user's tree is left as it was.
 - For a rule or skill line: quote the case it would have changed.
 - An exception the check allows needs a reason on the same line.
 
