@@ -104,7 +104,19 @@ in `watch.thread_log` is never handled or counted again. State holds keys only, 
 
 ## Push gate
 
-⛔ Never push without an approved Push gate. Nothing else authorizes a watch push.
+⛔ Never push without an approved Push gate. Nothing else authorizes a watch push, except the
+low-risk fix below.
+
+**Low-risk fix (no gate).** When the pass has fix commits and no replies, run
+`brainrc risk --json --base <state.base>` on the branch with the fixes (save as
+`.runs/risk-<sha7>.json`), then `python3 <skill>/scripts/risk_gates.py push --before .runs/risk.json
+--after .runs/risk-<sha7>.json [--draft] --fix <paths the fix commits touch> --scope <paths in
+git diff <base>...<watch.head_sha> --name-only> <the task's files>`. `--draft` only when `pr_status`
+says the PR is a draft. On `skip`, record the head sha in `gates.push_sha`, push it as below with no gate, set
+`gates.push: skipped`, and append to `log.md` `## engine · Push gate · skipped (low risk)` with the
+sha, the paths, and the check or thread each commit fixes. On `gate: <reason>`, present the gate as
+usual and give the reason in its summary. A pass with any reply, or whose fix changes any test,
+always presents the gate.
 
 Set `gates.push` to `pending` for each push or reply. Present one gate per pass, per
 `lifecycle.md` § Gate presentation, with `git diff --stat` and `git log --oneline` of the

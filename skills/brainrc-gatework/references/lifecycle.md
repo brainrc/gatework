@@ -86,7 +86,7 @@ With `delivery: local-only`, the gate lists **no outward actions**: deliver fina
 writes the retro.
 
 **6b · watch**: after the PR opens, `/brainrc-gatework-resume` or `/brainrc-work <ref>` reads `pr_status` and handles
-a red check (C-tasks) and new review threads (R-tasks, replies). Every fix-commit push and every thread reply it posts needs an approved ⛔ **Push gate**. Procedure: [watch.md](watch.md). A merged PR gets a post-merge verify (`verify-merged.md`); a closed one ends as `abandoned`.
+a red check (C-tasks) and new review threads (R-tasks, replies). Every fix-commit push and every thread reply it posts needs an approved ⛔ **Push gate**, except an in-scope fix on a low-risk run's draft PR (`watch.md` § Push gate). Procedure: [watch.md](watch.md). A merged PR gets a post-merge verify (`verify-merged.md`); a closed one ends as `abandoned`.
 
 **7 · done**: `retro.md` was already written at the end of deliver (before `watch`); after a merge it gains `## After delivery`, and a closed PR is `abandoned`. Print the PR link and the metrics summary. Commit the done
 checkpoint, but push it only after CI on the delivered commit finishes: a push while CI runs

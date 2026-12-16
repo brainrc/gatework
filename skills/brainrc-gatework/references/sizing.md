@@ -21,7 +21,30 @@ with a real design choice is still `standard`.
 exposure, shared Terraform modules or charts, prod environment config, GitOps prod paths, or
 schema migrations.
 
+## Risk
+
+Size says how much work; risk says how much harm a mistake can do. brainrc grades it from one
+table of path classes (its docs/guardrails.md, Review by risk): what runs or installs code on a
+machine (hooks, guard rules, install, CI and release, secrets, the pack schema) is high; dependencies,
+templates and other code are medium; docs, tests and examples are low. Gatework never keeps a list
+of its own.
+
+1. **At sizing**, list the paths the work will touch and run `brainrc risk --json <path>...`.
+   Save the output as `.runs/risk.json` and its `level` as `state.risk`, and add it to the size
+   line: `Size: trivial, risk low (docs).` No brainrc risk (an older core, or it fails): risk
+   `unknown`, which counts as medium.
+2. **Pick the stage mask** with `python3 <skill>/scripts/risk_gates.py mask <size> --risk
+   .runs/risk.json`. A **high** risk gets at least the standard mask, so a one-line hook change
+   still goes through Spec, Plan and Deliver; low and medium follow the size. Low risk also lets
+   watch fixes push without the Push gate (`watch.md` § Push gate).
+3. **Before Deliver**, grade the branch's diff: `brainrc risk --json --base <state.base>`. If it
+   is higher than `state.risk`, save it over `.runs/risk.json` (watch fixes read the run's risk
+   from that file), raise `state.risk`, rerun `mask`, and present each gate the new mask adds that
+   the run skipped, in order, before the Deliver gate. Say what raised it.
+
 ## Stage mask
+
+The mask for the size, before risk (`risk_gates.py mask` applies the high-risk floor):
 
 | Tier | Stages | Gates |
 |---|---|---|

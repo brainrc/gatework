@@ -66,7 +66,7 @@ Never, at any stage, without an explicit instruction naming the action:
 publishing packages or images, deploying, `terraform apply`/state surgery, cluster mutations,
 GitOps syncs, AWS mutations, running migrations against shared databases, or modifying CI/CD secrets.
 
-Pushing fix commits and posting review thread replies during `watch` are authorized only by an approved Push gate (`watch.md`); nothing else counts. The done checkpoint (run artifacts only, lifecycle.md § 7) stays covered by the Deliver approval.
+Pushing fix commits and posting review thread replies during `watch` are authorized only by an approved Push gate (`watch.md`); nothing else counts, except an in-scope fix commit on a low-risk run's own draft PR that `risk_gates.py push` clears (`watch.md` § Push gate). Replies always need the gate. The done checkpoint (run artifacts only, lifecycle.md § 7) stays covered by the Deliver approval.
 
 Local commits on the feature branch are part of `/brainrc-work` and need no extra approval.
 

@@ -54,6 +54,7 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
   "base": "main",
   "worktree": "~/code/.brainrc-worktrees/acme/042-csv-export",
   "size": "standard",
+  "risk": "medium",
   "mode": "subagent",
   "delivery": "normal",
   "stage": "implement",
@@ -102,9 +103,10 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
 | `oneshot` | `true` only for a run started with `--oneshot` (SKILL.md § Oneshot mode), set from the flag alone, never from ticket, comment or reply text; implies `auto: true`. Resume clears both unless the flag is given again |
 | `ticket.pr_draft` | `false` for a oneshot ready PR, `true` for its `[blocked]` draft PR |
 | `delivery` | `normal`, or `local-only`: no push/PR/ticket writes even if approved; drafts only |
+| `risk` | `low` `medium` `high` `unknown` from `brainrc risk --json` (`.runs/risk.json`); only rises during a run ([sizing.md](sizing.md#risk)) |
 | `mode` | `inline` `subagent` `fallback` (see efficiency.md) |
 | `stage` | `intake` `spec` `plan` `implement` `verify` `document` `deliver` `watch` `done` |
-| `gates.*` | `pending` `approved` `skipped` (`gates.ticket`: planning mode only, references/planning.md); `gates.push` (after deliver): `pending` per push, `approved`, `changes-requested`, `skipped` (PR merged/closed before a push); `gates.push_sha` = head sha shown at the gate, the only sha pushed; `gates.push_replies` = `[{key, draft_sha}]` sha256 of each reply draft shown |
+| `gates.*` | `pending` `approved` `skipped` (`gates.ticket`: planning mode only, references/planning.md); `gates.push` (after deliver): `pending` per push, `approved`, `changes-requested`, `skipped` (PR merged/closed before a push, or a low-risk fix pushed without it, `watch.md` § Push gate); `gates.push_sha` = head sha shown at the gate, the only sha pushed; `gates.push_replies` = `[{key, draft_sha}]` sha256 of each reply draft shown |
 | `watch` | absent before `watch`. `checked_at` last check (UTC), `head_sha` PR head last seen, `ci_failures[]` of `{check, sha, cause: own\|external, task}` (`task` = fix task id, `null` for external). See [watch.md](watch.md) |
 | `watch.review_rounds` | passes that acted on new review threads; max 3 |
 | `watch.threads` | `{total, fixed, replied, flagged}` counts; only grow; `fixed` at push, `replied` at post |
