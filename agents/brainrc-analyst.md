@@ -36,6 +36,10 @@ Stay under ~60 lines.
   block holds the requirement's full new text (apply replaces it with exactly that), never a
   summary of the edit.
 
+- `## Success measures` drafts the outcomes the ticket states as measurable rows (`Target` a
+  comparison with a unit, `Source` what to read, `manual` allowed), or `None.` when it states none.
+  Baselines come from the ticket or are `unknown`; never invent one.
+
 ## Handoff
 Final message: the handoff block, status `done`, listing the criteria count and open questions count.
 

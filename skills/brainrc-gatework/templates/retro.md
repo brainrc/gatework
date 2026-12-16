@@ -26,6 +26,11 @@ Ask the user these three; record answers verbatim (or "skipped"):
 <Concrete edits to brainrc skills/agents/rules, derived from the answers and metrics.
 These are suggestions; nothing is changed automatically.>
 
+## Outcome
+<!-- Appended by the measure stage (references/measure.md); omit when the spec has no measures. -->
+- Measures: <n> met / <n> missed / <n> inconclusive (see `outcome.md`)
+- Follow-ups approved: <titles, or none>
+
 ## After delivery
 <!-- Appended by watch when the PR merges or closes; omit until then. -->
 - Outcome: <merged | abandoned>

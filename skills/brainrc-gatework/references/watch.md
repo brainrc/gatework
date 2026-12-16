@@ -151,4 +151,4 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    either is missing or the result is negative). Set `watch.outcome: merged`. Append `## After delivery` from `templates/retro.md`
    unless already present; fill CI failures (own / external from `watch.ci_failures`), review
    rounds, and what reviewers caught that the run's own reviewers missed (or none).
-5. `stage: done` last, then the usual done checkpoint (`lifecycle.md` step 7).
+5. `stage: done` last (`stage: measure` when the spec has success measures: [measure.md](measure.md)), then the usual done checkpoint (`lifecycle.md` step 7).

@@ -13,7 +13,7 @@ Load references only when the step needs them:
 [state](references/state.md) · [handoff](references/handoff.md) ·
 [guardrails](references/guardrails.md) · [efficiency](references/efficiency.md) ·
 [fallback](references/fallback.md) · [campaign](references/campaign.md) ·
-[connectors](references/connectors.md) · [watch](references/watch.md) ·
+[connectors](references/connectors.md) · [watch](references/watch.md) · [measure](references/measure.md) ·
 [planning](references/planning.md) (`/brainrc-plan`). Templates are in `templates/`.
 
 ## Roles

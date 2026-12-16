@@ -13,6 +13,7 @@ Stages run in this order. [sizing.md](sizing.md) decides which ones run.
 | 5 | `document` | engine, doc-writer | all artifacts, diff | `specs/living/`, project docs, `pr-body.md`, `ticket-comment.md` | drafts exist |
 | 6 | `deliver` | engine + ticket connector | drafts | push, PR, ticket comment/status, `retro.md` | ⛔ **Deliver gate** approved before *any* outward action |
 | 6b | `watch` | engine + ticket connector | `pr_status`, CI logs | `watch` state, C-tasks, ⛔ **Push gate** | `merged`: post-merge verify, then `done`; `closed`: `done` as abandoned; otherwise on resume |
+| 6c | `measure` | engine + ticket connector | `spec.md` § Success measures, read-only sources | `outcome.md`, ⛔ **Outcome gate** | only when the spec has measures, at or after `measure.due_at` ([measure.md](measure.md)); then `done` |
 | 7 | `done` | engine | `state.metrics` | closes the run | PR link and metrics printed |
 
 `blocked` is not a stage. It is `state.blocked`, set by any stop condition
@@ -109,6 +110,9 @@ Code: `AskUserQuestion`), print the gate message without the last line, then ask
 "Approve" first, then "Request changes", plus one option per open choice in the spec (for
 example a design alternative). Any typed answer still counts. Without such a tool, end with
 the `Reply` line.
+
+Spec gate's summary lists the success measures, or says there are none. When the spec has
+measures, the Deliver gate lists the scheduled check or follow-up ticket draft ([measure.md](measure.md)).
 
 Deliver gate also lists, before `Artifacts:`, a `Changes:` line with the diff stat outside the
 spec folder (`git diff --stat <base>...HEAD -- . ':!specs'`), so the work itself comes first,
