@@ -152,6 +152,12 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    unless already present; fill CI failures (own / external from `watch.ci_failures`), review
    rounds, and what reviewers caught that the run's own reviewers missed (or none).
 5. `stage: done` last (`stage: measure` when the spec has success measures: [measure.md](measure.md)), then the usual done checkpoint (`lifecycle.md` step 7).
-6. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`.
+6. **Records after merge.** The done checkpoint lands after the PR merged, so it isn't on main.
+   Set `watch.records: pending` in it. If a later campaign child's PR is still open, run
+   `run_records.py carry <its worktree> --from <branch> --slug <slug>`, set `watch.records: carried` in
+   the copy and commit it there (`Records <slug> after merge`): it rides that PR, pushed at its next
+   approved push. Otherwise the next run in this repo carries it at intake (`lifecycle.md` § 0).
+   Never open a PR just for records.
+7. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`.
    Its branch and commits stay. Exit 1 means uncommitted work: show the files and ask the user;
    never `--force`. A closed, unmerged PR's run is cleaned up the same way.

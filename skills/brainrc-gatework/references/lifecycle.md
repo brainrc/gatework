@@ -40,6 +40,10 @@ Stages run in this order. [sizing.md](sizing.md) decides which ones run.
    missing-dependency failure becomes a block naming the cause.
 5. Fetch the ticket through the connector skill and write `ticket.md` (format in
    [state.md](state.md)). Run any pack Intake context skills and append their summaries.
+   Carry pending records ([watch.md](watch.md#records-after-merge)): for each local branch whose
+   `specs/<s>/state.json` has `watch.records: pending` while `<base>`'s copy has no `stage: done`,
+   run `run_records.py carry <worktree> --from <branch> --slug <s>`, set `watch.records: carried` in
+   the copy, and log it.
    Files written during intake go into the first checkpoint commit. Record the run as active
    (`python3 <skill>/scripts/active_run.py write <worktree>/specs/<slug>`, state.md § Active run pointer).
 6. Discover project commands with the [brainrc-project-commands](../../brainrc-project-commands/SKILL.md) skill.

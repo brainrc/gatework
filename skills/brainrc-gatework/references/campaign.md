@@ -167,7 +167,13 @@ predecessor has merged: merge `main` into its branch, re-run its tests, then ope
 (`sequential`; body "N of M, after #X", linking the epic; X is filled in then) or retarget its
 base to `main` (`stacked`; `gh pr edit <n> --base main` or MCP `update_pull_request`). GitHub
 retargets only when the old base branch is deleted, so never rely on it. If an earlier PR changed
-in review, merge that change into the later branches and re-run their tests first.
+in review, merge that change into the later branches and re-run their tests first. When a merge of
+`main` stops on conflicts, run `run_records.py resolve <worktree> --slug <child slug>`: run records
+settle on their own (another run's folder takes main's copy, the child's own and the campaign
+folder keep the branch's); exit 1 names a conflict in code or living specs, which is a stop. Then
+push the merge, never forced: the stack Deliver gate lists "after each merge, merge `main` into the
+next child's branch and push it". Every stacked PR body also states the whole merge order
+(`Merge order: #A → #B → #C`).
 
 **Failure.** A child that fails or is blocked pauses every later child; earlier ones are
 unaffected. The Stops above still apply.
