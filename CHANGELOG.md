@@ -5,6 +5,12 @@ Gatework follows semver. While it is `0.x`, a change that breaks how packs exten
 docs bump PATCH. Each version pins the brainrc core versions it works with in `pack.toml`
 (`requires_core`).
 
+## 0.9.5 (2026-12-22)
+
+- The validator names a `[[extensions.gatework.domains]]` row whose `skills` isn't a list of skill names (`skills = 5`, `true` or `"acme-deploy"`) instead of crashing or reading a string letter by letter, skips such rows when it warns, and renders them with an empty skills cell (#28).
+- `brainrc-correct` proves a new check in a scratch worktree outside the repo and force-removes it whether the proof passes or fails, so nothing is left in the user's tree before approval; step 4's "never write" names that one exception (#27).
+- Tests: the fixture domain skill has the four headings brainrc's validate now looks for, so the suite passes against brainrc's current main.
+
 ## 0.9.4 (2026-12-15)
 
 - New `brainrc-correct` skill: turns a correction into the smallest lasting fix, a check first, then
