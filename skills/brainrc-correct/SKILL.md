@@ -30,14 +30,18 @@ If the repo keeps a rule table (brainrc's `docs/enforcement.md`), add or update 
 ## 3. Prove it
 
 - For a check: show it fails on the past mistake (the reverted commit, or a fixture of it) and
-  passes on the fix. Run the same command CI runs.
+  passes on the fix. Run the same command CI runs. Do it in a scratch worktree outside the repo
+  (`git worktree add "$(mktemp -d)/prove" HEAD`). Whether the proof passes or fails, remove it
+  with `git worktree remove --force <path>` (the new check is untracked, so plain `remove`
+  refuses), so the user's tree is left as it was.
 - For a rule or skill line: quote the case it would have changed.
 - An exception the check allows needs a reason on the same line.
 
 ## 4. Propose, don't write
 
 Show the draft as a diff with the case, the fix level and why higher levels don't fit, then
-⛔ stop for approval. Never write, commit or push the change without it. Inside a Gatework run,
+⛔ stop for approval. Never write, commit or push the change without it; the scratch worktree
+in step 3 is the only exception, and it's gone before you ask. Inside a Gatework run,
 record it in `retro.md` under improvements instead, for the person to take up.
 
 ## Never

@@ -71,7 +71,9 @@ def make_pack(root: Path, pack_toml: str = PACK_TOML) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "pack.toml").write_text(pack_toml)
     write_skill(root, "acme-context", description="Load Acme's context for a ticket.")
-    write_skill(root, "acme-deploy", description="Deploy Acme services.")
+    # A domain skill keeps the four headings brainrc's validate looks for (brainrc#426).
+    write_skill(root, "acme-deploy", description="Deploy Acme services.",
+                body="## Validate\n\n## Conventions\n\n## Review checklist\n\n## Never without approval\n")
     (root / "agents").mkdir(exist_ok=True)
     (root / "agents/acme-reviewer.md").write_text(
         "---\nname: acme-reviewer\ndescription: Reviews Acme changes.\ntools: Read, Grep\n---\nReview.\n")

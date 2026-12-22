@@ -61,11 +61,12 @@ def check_extensions(ext: dict, where: str, skill_names: set[str], agent_names: 
     if where.endswith("brainrc.local.toml"):  # this machine's table, from core: Gatework reads only these
         errors += [f"{where}: [extensions.gatework] `{k}` belongs in a pack; this machine sets only "
                    f"{', '.join(sorted(MACHINE_KEYS))}" for k in sorted((set(ext) & EXTENSION_KEYS) - MACHINE_KEYS)]
+    errors += _shape_errors(ext, where)
     ext = _current(ext)  # an old name is checked as its new one; warn_extensions names it
-    for d in ext.get("domains", []):
+    for d in _rows(ext):
         if not d.get("files") or not d.get("skills"):
             errors.append(f"{where}: each extensions.domains entry needs `files` and `skills`")
-        errors += [f"{where}: domains names unknown skill `{s}`" for s in d.get("skills", []) if s not in skill_names]
+        errors += [f"{where}: domains names unknown skill `{s}`" for s in _row_skills(d) if s not in skill_names]
         if d.get("reviewer") and d["reviewer"] not in agent_names:
             errors.append(f"{where}: domains names unknown reviewer `{d['reviewer']}`")
     for i in ext.get("intake_context", []):
@@ -143,13 +144,12 @@ def warn_extensions(ext: dict, where: str) -> list[str]:
     """A pack naming a skill or reviewer by its old name: read as the new name, until REMOVED_IN.
     A reviewer domain that isn't a domain skill here: the reviewer may never run."""
     refs = [(n, RENAMED_SKILLS) for n in _skill_refs(ext)] + [(d.get("reviewer"), RENAMED_AGENTS)
-                                                             for d in ext.get("domains", [])]
+                                                             for d in _rows(ext)]
     warnings = [f"{where}: `{n}` was renamed `{table[n]}` and Gatework 0.8.0 no longer installs it; "
                 f"use the new name (the old one is read until {REMOVED_IN})"
                 for n, table in refs if n in table]
     current = _current(ext)
-    domains = DOMAIN_SKILLS | {s for d in current.get("domains", []) if isinstance(d, dict)
-                               for s in d.get("skills", []) if isinstance(s, str)}
+    domains = DOMAIN_SKILLS | {s for d in _rows(current) for s in _row_skills(d)}
     for r in current.get("reviewers", []) if isinstance(current.get("reviewers"), list) else []:
         if isinstance(r, dict) and isinstance(r.get("domains"), list):
             warnings += [f"{where}: reviewer `{r.get('name')}` runs on `{d}`, which isn't a domain skill in "
@@ -160,11 +160,36 @@ def warn_extensions(ext: dict, where: str) -> list[str]:
 
 def _skill_refs(ext: dict) -> list:
     reviewers = ext.get("reviewers") if isinstance(ext.get("reviewers"), list) else []
-    return ([s for d in ext.get("domains", []) for s in d.get("skills", [])]
+    return ([s for d in _rows(ext) for s in _row_skills(d)]
             + [s for r in reviewers if isinstance(r, dict) and isinstance(r.get("domains"), list)
                for s in r["domains"] if isinstance(s, str)]
             + [i.get("skill") for i in ext.get("intake_context", [])]
             + ([ext["ticket"].get("connector")] if isinstance(ext.get("ticket"), dict) else []))
+
+
+def _rows(ext: dict) -> list[dict]:
+    """The domains rows that are tables; _shape_errors names the rest."""
+    rows = ext.get("domains", [])
+    return [d for d in rows if isinstance(d, dict)] if isinstance(rows, list) else []
+
+
+def _row_skills(row: dict) -> list[str]:
+    """A row's skills when they are a list of names, else none: `skills = 5` or `"acme-deploy"` is a
+    shape _shape_errors names, never something to loop over (#28)."""
+    skills = row.get("skills", [])
+    return [s for s in skills if isinstance(s, str)] if isinstance(skills, list) else []
+
+
+def _shape_errors(ext: dict, where: str) -> list[str]:
+    rows = ext.get("domains", [])
+    if not isinstance(rows, list):
+        return [f"{where}: domains must be a list of tables ([[extensions.gatework.domains]])"]
+    errors = [f"{where}: each extensions.domains entry must be a table with `files` and `skills`"
+              for d in rows if not isinstance(d, dict)]
+    errors += [f"{where}: domains `skills` must be a list of skill names, not {type(d['skills']).__name__} "
+               f"{d['skills']!r}" for d in rows if isinstance(d, dict) and "skills" in d
+               and not (isinstance(d["skills"], list) and all(isinstance(x, str) for x in d["skills"]))]
+    return errors
 
 
 def _current(ext: dict) -> dict:
@@ -172,9 +197,9 @@ def _current(ext: dict) -> dict:
     skill = lambda n: RENAMED_SKILLS.get(n, n)  # noqa: E731
     ext = dict(ext)
     if "domains" in ext:
-        ext["domains"] = [{**d, "skills": [skill(s) for s in d.get("skills", [])],
+        ext["domains"] = [{**d, "skills": [skill(s) for s in _row_skills(d)],
                            **({"reviewer": RENAMED_AGENTS.get(d["reviewer"], d["reviewer"])} if d.get("reviewer") else {})}
-                          for d in ext["domains"]]
+                          for d in _rows(ext)]
     if "intake_context" in ext:
         ext["intake_context"] = [{**i, "skill": skill(i.get("skill"))} for i in ext["intake_context"]]
     if isinstance(ext.get("ticket"), dict):
@@ -294,7 +319,7 @@ def render_extensions(tables: list[tuple[str, dict]]) -> str:
     out.append("Enabled packs: " + ", ".join(f"`{p}`" for p, _ in tables) + ".")
     ext = {p: _current(e) for p, e in tables}
 
-    rows = [(p, d) for p, e in ext.items() for d in e.get("domains", [])]
+    rows = [(p, d) for p, e in ext.items() for d in _rows(e)]
     if rows:
         out += ["", "## Domains", "",
                 "Extra rows for the Domains table. When both match, use the pack row's skills in",

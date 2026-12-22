@@ -343,6 +343,24 @@ class ReviewersTest(PackCase):
                 ext = tomllib.loads(table)["extensions"]["gatework"]
                 VALIDATOR.warn_extensions(ext, "w")
 
+    def test_a_domains_row_whose_skills_is_not_a_list_of_names_is_named_not_crashed_on(self):
+        # #28: `skills = 5` crashed warn_extensions, and a string was read letter by letter.
+        for value, shown in (("5", "int 5"), ("true", "bool True"), ('"acme-deploy"', "str 'acme-deploy'"),
+                             ("[1]", "list [1]")):
+            with self.subTest(skills=value):
+                table = f'[[extensions.gatework.domains]]\nfiles = "deploy/*"\nskills = {value}\n'
+                errors = self.check(table)
+                self.assertIn(f"acme:pack.toml: domains `skills` must be a list of skill names, not {shown}", errors)
+                self.assertFalse([e for e in errors if "unknown skill" in e], errors)
+                ext = tomllib.loads(table)["extensions"]["gatework"]
+                self.assertEqual(VALIDATOR.warn_extensions(ext, "w"), [])
+                VALIDATOR.render_extensions([("acme", ext)])
+        for domains in ("5", '"x"', "[3]"):
+            with self.subTest(domains=domains):
+                ext = tomllib.loads(f"[extensions.gatework]\ndomains = {domains}\n")["extensions"]["gatework"]
+                self.assertTrue(VALIDATOR.check_extensions(ext, "w", set(), set()))
+                VALIDATOR.warn_extensions(ext, "w")
+
     def test_a_domain_no_run_can_have_warns(self):
         ext = {"reviewers": [{"name": "acme-reviewer", "domains": ["acme-context", "brainrc-scripting"]}]}
         warnings = VALIDATOR.warn_extensions(ext, "w")
