@@ -114,7 +114,7 @@ class PackCase(unittest.TestCase):
 
     def packs_toml(self, text: str) -> None:
         """Core's packs.toml; `{pack}` is this pack's copy."""
-        (self.core / "packs.toml").write_text(text.replace("{pack}", str(self.pack)))
+        (self.core / "packs.toml").write_text(text.replace("{pack}", self.pack.as_posix())  # a Windows path's backslashes are TOML escapes)
 
     def local_packs(self, text: str) -> None:
         (self.core / "packs.local.toml").write_text(text)
