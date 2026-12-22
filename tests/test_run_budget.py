@@ -75,10 +75,14 @@ class RunBudgetTest(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout), (0, "unchecked tokens limit 1000: no figure\n"))
 
     def test_ccusage_gives_an_upper_bound(self):
-        fake = self.bin / "ccusage"
-        fake.write_text(f"#!{sys.executable}\nimport json\n"
-                        "print(json.dumps({'totals': {'totalTokens': 5000, 'totalCost': 1.25}}))\n")
-        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        script = self.bin / "ccusage.py"
+        script.write_text("import json\nprint(json.dumps({'totals': {'totalTokens': 5000, 'totalCost': 1.25}}))\n")
+        if os.name == "nt":  # Windows runs a .bat found on PATH, not a #! script
+            (self.bin / "ccusage.bat").write_text(f'@"{sys.executable}" "{script}" %*\n')
+        else:
+            fake = self.bin / "ccusage"
+            fake.write_text(f"#!{sys.executable}\n" + script.read_text())
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         self.state({"tokens": 4000})
         p = self.call("check", str(self.run), "--now", NOW)
         self.assertEqual(p.returncode, 3, p.stdout)

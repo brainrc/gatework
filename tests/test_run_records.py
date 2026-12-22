@@ -1,6 +1,7 @@
 """run_records.py: settle run-record conflicts after merging main, and carry a merged run's records (#21)."""
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,14 @@ GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "main
 
 def clean_env() -> dict:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def rmtree(root: Path) -> None:
+    """shutil.rmtree that also removes git's read-only object files, which Windows refuses."""
+    def again(func, path, _exc):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(root, **({"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}))
 
 
 class RunRecordsTest(unittest.TestCase):
@@ -36,7 +45,7 @@ class RunRecordsTest(unittest.TestCase):
         self.git("checkout", "-q", "002-b")
 
     def tearDown(self):
-        shutil.rmtree(self.root)
+        rmtree(self.root)
 
     def git(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess:
         out = subprocess.run([*GIT, "-C", str(self.repo), *args], capture_output=True, text=True, env=clean_env())

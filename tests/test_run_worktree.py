@@ -2,6 +2,7 @@
 main checkout (create, reuse, recreate, refuse)."""
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,14 @@ def clean_env(**extra: str) -> dict:
     return {**env, **extra}
 
 
+def rmtree(root: Path) -> None:
+    """shutil.rmtree that also removes git's read-only object files, which Windows refuses."""
+    def again(func, path, _exc):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(root, **({"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}))
+
+
 class RunWorktreeTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp()).resolve()
@@ -33,7 +42,7 @@ class RunWorktreeTest(unittest.TestCase):
         self.wt_root = self.root / ".brainrc-worktrees" / "proj"
 
     def tearDown(self):
-        shutil.rmtree(self.root)
+        rmtree(self.root)
 
     def git(self, cwd: Path, *args: str, ok: bool = True) -> str:
         # A bad path (e.g. Path("") from empty script output) must never reach the real checkout.
