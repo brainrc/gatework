@@ -146,9 +146,9 @@ class RunWorktreeTest(unittest.TestCase):
         r = self.call("remove", "s1")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("already gone", r.stdout)
-        listed = self.git(self.main, "worktree", "list")
-        self.assertNotIn(str(wt), listed)
-        self.assertIn(str(other), listed)
+        listed = self.git(self.main, "worktree", "list")  # git prints forward slashes on Windows too
+        self.assertNotIn(wt.as_posix(), listed)
+        self.assertIn(other.as_posix(), listed)
         self.assertEqual(self.call("remove", "nope").returncode, 1)
         self.assertEqual(self.call("remove", "../proj").returncode, 2)
 
