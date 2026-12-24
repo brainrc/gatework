@@ -9,8 +9,9 @@ Usage:
 exit 2 on a bad value. `check` reads `budget` and `started_at` (`metrics.started_at` in a run) and
 prints one line per limit. A run's minutes run from its start to its Deliver gate (or now), less the
 time gates waited for the user (`metrics.gates.*`: presented_at to approved_at, or to now for one
-still waiting), so watch and measure never count. A campaign's run until now, less every gate wait of
-the campaign and of its member runs under the same `specs/`, overlaps counted once. Tokens and USD
+still waiting), so watch and measure never count. A campaign's are the time any of its member runs
+under the same `specs/` was working, overlaps counted once, plus its own time before the first
+member started, so waiting for earlier PRs to merge never counts. Tokens and USD
 are the harness's figures given with `--tokens`/`--usd` (not for a campaign, whose spend is every
 member's); without them, `ccusage daily` totals from the start date to today, an upper
 bound (they include other work on those days); with neither, the limit is `unchecked`.
@@ -108,33 +109,50 @@ def _read(path: Path) -> dict:
     return data
 
 
+def _working(start: datetime, end: datetime, waits: list[Interval]) -> list[Interval]:
+    """start..end with the gate waits cut out."""
+    out, at = [], start
+    for a, b in sorted((max(a, start), min(b, end)) for a, b in waits):
+        if a > at:
+            out.append((at, a))
+        at = max(at, b)
+    if end > at:
+        out.append((at, end))
+    return out
+
+
+def _run_working(state: dict, now: datetime) -> list[Interval]:
+    """A run's working time: its start to its Deliver gate (or now), less its gate waits."""
+    started = _time((state.get("metrics") or {}).get("started_at"))
+    end = min(_deliver_at(state) or now, now)
+    return _working(started, end, gate_waits(state, end)) if started and end > started else []
+
+
 def load(run: Path, now: datetime) -> tuple[dict, datetime | None, float, bool]:
-    """(budget, start, working minutes, is a campaign) of a run or a campaign folder. Working
-    minutes run from the start to the Deliver gate (or now), less the time gates waited for the
-    user; a campaign's waits are every member's and its own, overlaps counted once."""
+    """(budget, start, working minutes, is a campaign) of a run or a campaign folder. A run works
+    from its start to its Deliver gate (or now), less the time gates waited for the user. A
+    campaign works whenever one of its member runs does, overlaps counted once, plus its own time
+    before its first member starts (less the campaign's own gate waits), so waiting for earlier PRs
+    to merge never counts."""
     if (run / "campaign.json").is_file():
         data = _read(run / "campaign.json")
         started = _time(data.get("started_at"))
         refs = {m.get("ref") for m in data.get("members", []) if isinstance(m, dict)}
-        waits = gate_waits(data, now)
+        spans: list[Interval] = []
         for path in sorted(run.parent.glob("*/state.json")):
             try:
                 state = _read(path)
             except ValueError:
                 continue
             if (state.get("ticket") or {}).get("ref") in refs:
-                waits += gate_waits(state, now)
-        minutes = 0.0
-        if started and now > started:
-            minutes = (now - started).total_seconds() / 60 - _merged_minutes(waits, started, now)
-        return data.get("budget") or {}, started, minutes, True
+                spans += _run_working(state, now)
+        if started:
+            first = min((a for a, _ in spans), default=now)
+            spans += _working(started, min(first, now), gate_waits(data, now))
+        return data.get("budget") or {}, started, _merged_minutes(spans, started or now, now), True
     data = _read(run / "state.json")
     started = _time((data.get("metrics") or {}).get("started_at"))
-    end = min(_deliver_at(data) or now, now)
-    minutes = 0.0
-    if started and end > started:
-        minutes = (end - started).total_seconds() / 60 - _merged_minutes(gate_waits(data, end), started, end)
-    return data.get("budget") or {}, started, minutes, False
+    return data.get("budget") or {}, started, _merged_minutes(_run_working(data, now), started or now, now), False
 
 
 def ccusage(since: datetime, until: datetime, timeout: float = 30) -> tuple[float, float] | None:

@@ -100,6 +100,48 @@ class RunWorktreeTest(unittest.TestCase):
         self.assertIn("isn't committed (new.txt)", r.stderr)
         self.assertTrue((wt / "new.txt").is_file())
 
+    def test_ignored_files_go_only_with_discard_ignored(self):
+        # Review of gatework #30, round 2: __pycache__ refused every clean-up and a yes couldn't be acted on.
+        wt = self.opened()
+        (wt / ".gitignore").write_text("__pycache__/\nnode_modules/\n")
+        self.git(wt, "add", "-A")
+        self.git(wt, "commit", "-q", "-m", "ignore")
+        for name in ("__pycache__/a.pyc", "node_modules/x/y/z.js"):
+            (wt / name).parent.mkdir(parents=True, exist_ok=True)
+            (wt / name).write_text("x\n")
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ignored files (__pycache__/, node_modules/)", r.stderr)
+        self.assertIn("--discard-ignored", r.stderr)
+        (wt / "new.txt").write_text("x\n")
+        r = self.call("remove", "s1", "--discard-ignored")  # work that isn't committed never goes
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("isn't committed (new.txt)", r.stderr)
+        (wt / "new.txt").unlink()
+        self.assertIn("ignored files", self.call("list").stdout)
+        r = self.call("remove", "s1", "--discard-ignored")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(wt.exists())
+
+    def test_the_scratch_folder_follows_specs_dir_and_nested_entries_go_too(self):
+        wt = self.opened()
+        runs = wt / "dev/specs/s1/.runs"
+        runs.mkdir(parents=True)
+        (runs / ".gitignore").write_text("*\n")  # the engine's .runs ignores itself (state.md)
+        (runs / "task.log").write_text("scratch\n")
+        self.assertEqual(self.call("remove", "s1").returncode, 1)  # outside specs/: not the scratch folder
+        self.git(wt, "worktree", "add", "-q", str(runs / "post-merge"), "-b", "pm")
+        r = self.call("remove", "s1", "--specs-dir", "dev/specs")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("post-merge", self.git(self.main, "worktree", "list"))
+
+    def test_open_leaves_other_missing_worktrees_alone(self):
+        other = self.root / "elsewhere"
+        self.git(self.main, "worktree", "add", "-q", str(other), "-b", "elsewhere")
+        shutil.rmtree(other)
+        self.opened()
+        self.assertIn(other.as_posix(), self.git(self.main, "worktree", "list"))
+
     def test_remove_of_a_locked_worktree_exits_2(self):
         wt = self.opened()
         self.git(self.main, "worktree", "lock", str(wt))
