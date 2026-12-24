@@ -130,6 +130,11 @@ class RunWorktreeTest(unittest.TestCase):
         (runs / ".gitignore").write_text("*\n")  # the engine's .runs ignores itself (state.md)
         (runs / "task.log").write_text("scratch\n")
         self.assertEqual(self.call("remove", "s1").returncode, 1)  # outside specs/: not the scratch folder
+        (runs / "x.pyc").write_text("x\n")
+        (wt / ".gitignore").write_text("*.pyc\n.gitignore\n")
+        r = self.call("remove", "s1", "--specs-dir", "dev/specs")
+        self.assertIn("remove s1 --specs-dir dev/specs --discard-ignored", r.stderr)
+        (wt / ".gitignore").unlink()
         self.git(wt, "worktree", "add", "-q", str(runs / "post-merge"), "-b", "pm")
         r = self.call("remove", "s1", "--specs-dir", "dev/specs")
         self.assertEqual(r.returncode, 0, r.stderr)

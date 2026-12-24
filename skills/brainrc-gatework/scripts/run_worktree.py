@@ -84,20 +84,6 @@ def run_home() -> tuple[Path, list[tuple[Path, str]]]:
     return (main.parent / ".brainrc-worktrees" / main.name).resolve(), entries
 
 
-def list_worktrees() -> list[str]:
-    home, entries = run_home()
-    lines = []
-    for wt, ref in entries[1:]:
-        if wt.parent != home:
-            continue
-        if not wt.is_dir():
-            state = "missing"
-        else:
-            state = "dirty" if _left_behind(wt, wt.name) else "clean"
-        lines.append(f"{wt.name}\t{ref.removeprefix('refs/heads/') or '-'}\t{state}\t{wt}")
-    return lines
-
-
 def _porcelain(path: Path, *flags: str) -> list[str]:
     lines = git("status", "--porcelain", *flags, cwd=path, check=False).stdout.splitlines()
     return [line[3:].strip('"') for line in lines if line[3:]]
@@ -156,7 +142,7 @@ def remove_worktree(slug: str, specs: str = "specs", discard_ignored: bool = Fal
         raise Refused(f"{path} has work that isn't committed ({names}); ask the user before removing it")
     if ignored and not discard_ignored:
         raise Refused(f"{path} still holds ignored files ({', '.join(ignored[:10])}); with the user's yes, "
-                      f"run `remove {slug} --discard-ignored`")
+                      f"run `remove {slug}{'' if specs == 'specs' else f' --specs-dir {specs}'} --discard-ignored`")
     for nested in _nested(path, f"{specs.strip('/')}/{slug}/.runs/"):
         git("worktree", "remove", str(nested))  # clean, checked above; else its entry stays prunable
     git("worktree", "remove", str(path))
