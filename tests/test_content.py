@@ -233,6 +233,17 @@ class TriggerCasesTest(unittest.TestCase):
         state = (SKILLS / "brainrc-gatework/references/state.md").read_text()
         self.assertRegex(state, r"\| `approvals` \| Written only by `brainrc gate approve`")
 
+    def test_a_low_risk_fix_pushes_only_while_the_diff_stays_low(self):
+        # brainrc #421: the exception to the Push gate re-grades the diff and logs each push.
+        watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
+        fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
+        self.assertIn("brainrc risk --json --base <base> --head HEAD", fixes)
+        self.assertIn("still says `low`", fixes)
+        self.assertIn("without a Push gate (low risk", fixes)
+        self.assertIn("Replies to threads still wait for a Push gate", fixes)
+        self.assertIn("raises the risk class asks again", fixes)
+        self.assertIn("§ Low-risk fixes", body("brainrc-gatework"))
+
     def test_every_domain_skill_has_a_positive_and_a_negative_trigger(self):
         cases = tomllib.loads((ROOT / "evals/triggers.toml").read_text())["case"]
         skills = domain_skills()

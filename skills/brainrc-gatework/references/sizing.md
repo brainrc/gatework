@@ -21,6 +21,24 @@ with a real design choice is still `standard`.
 exposure, shared Terraform modules or charts, prod environment config, GitOps prod paths, or
 schema migrations.
 
+## Risk
+
+Size says how much work; risk says how much a mistake would cost. After sizing, grade the paths
+the ticket and spec point to with `brainrc risk --json <path> ...` (brainrc core; it reads the same
+table of path classes as CODEOWNERS) and record its `level` and `reasons` in `state.risk`. With no
+`brainrc risk`, or when it fails, the risk is `unknown`. State it with the size:
+`Size: small, risk high (overrides/claude/hooks: guard code).`
+
+Then take the stages and gates from `python3 <skill>/scripts/run_gates.py mask <size> --risk <level>`:
+
+- **high:** every gate (Spec, Plan, Deliver) at any size up to standard, so a one-line hook change
+  is specced and planned.
+- **low:** a standard run skips the Plan gate; the plan is still written and logged.
+- **medium** or **unknown:** the table below as it stands. A large run stops after Spec whatever the risk.
+
+At the Deliver gate, grade the real diff (`brainrc risk --json --base <base> --head HEAD`). When it is
+higher than at intake, the gate says so first (`Risk rose: low → high (…)`), and an `auto` run stops there.
+
 ## Stage mask
 
 | Tier | Stages | Gates |
@@ -39,4 +57,4 @@ schema migrations.
   templates. Runs inline, no subagents, unless efficiency.md Overrides set the mode.
 - **Large**: after the Spec gate, write proposed child tickets (title + criteria each) in
   `spec.md` under "Proposed split". Create them only on approval (outward action).
-- Record skipped gates as `"skipped"` in `state.gates`.
+- Record skipped gates as `"skipped"` in `state.gates`. `run_gates.py` names why in `skipped`; log it.

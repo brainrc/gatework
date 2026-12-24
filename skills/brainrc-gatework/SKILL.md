@@ -77,11 +77,11 @@ mode (`efficiency.md`). Without it, everything above applies unchanged.
    Once the run exists (after intake, and on resume), run
    `python3 <skill>/scripts/active_run.py write <worktree>/specs/<slug>` (`state.md` § Active run pointer).
    Every stage runs in `state.worktree`, never in the main checkout.
-2. **Size, mode, domains, targets.** Classify size (`sizing.md`), pick mode (`efficiency.md`),
+2. **Size, risk, mode, domains, targets.** Classify size and risk (`sizing.md`, `run_gates.py`), pick mode (`efficiency.md`),
    detect domains. If any domain needs a live environment for evidence (plan, cluster diff, AWS
    reads), ask which target is allowed (`guardrails.md` § Environments; default: offline only).
    State all of it in one line, save state.
-3. **Run the stages** in the size's stage mask. After each stage: update `state.json`,
+3. **Run the stages** in the mask `run_gates.py` gave. After each stage: update `state.json`,
    record `metrics.stage_started_at` (from `date -u`, never estimated). Before every stage and
    dispatch, check the run budget (`guardrails.md` § Budgets). Before the Spec gate, run
    `living_specs.py check` on `spec.md` and fix any error first. If the stage ends in a gate, make a checkpoint
@@ -161,7 +161,8 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
      through once (`state.md`, `approvals`); a tool that can't ask refuses it, so show the command
      for the user to run. MCP steps (Jira's `link_pr`, comment, transition) still ask. An `auto`
      run skips this, and the guard asks per step as before (brainrc #412's auto half comes later). Never
-     write `approvals` yourself.
+     write `approvals` yourself. On a low-risk run, also list the branch push three more times,
+     named in the gate as "for in-scope fixes while the run stays low risk" (`watch.md` § Low-risk fixes).
    - Push the branch, open the PR from `pr-body.md` using the ticket connector's `link_pr`, post
      `ticket-comment.md`, transition the ticket. Record `metrics.pr_opened_at` from `date -u` when
      the PR opens.

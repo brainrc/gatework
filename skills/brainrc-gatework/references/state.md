@@ -121,6 +121,7 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
 | `living` | areas the run's delta changed (`["cli"]`), `[]` for `None.`; absent before the document stage |
 | `review_context` | fallback only: `fresh` (review ran in a new session) or `shared`; absent in subagent mode |
 | `approvals` | Written only by `brainrc gate approve` (Deliver step 2); never write or edit it |
+| `risk` | `{level, reasons, source}` from `brainrc risk --json` at intake (`source: paths`) and again at Deliver (`source: diff`); `level` `unknown` without brainrc risk ([sizing.md](sizing.md#risk)) |
 | `blocked` | `null` or `{ "reason": "...", "stage": "...", "task": "T2", "since": "<ISO>" }`; a run budget stop's reason starts `budget:` |
 | `measure` | only when the spec has success measures: `{ "due_at", "deployed_at", "checked_at", "results": [{ "measure", "value", "verdict" }] }`; `verdict` is `met`, `missed` or `inconclusive` ([measure.md](measure.md)) |
 | `budget` | `{ "tokens", "usd", "minutes" }` (any of them) and `"source"`: `flag`, `machine`, `pack` or `default` ([guardrails.md](guardrails.md#budgets)) |

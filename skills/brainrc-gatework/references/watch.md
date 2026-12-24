@@ -104,7 +104,8 @@ in `watch.thread_log` is never handled or counted again. State holds keys only, 
 
 ## Push gate
 
-⛔ Never push without an approved Push gate. Nothing else authorizes a watch push.
+⛔ Never push without an approved Push gate. The one exception is § Low-risk fixes, which the
+user approved at the Deliver gate. Nothing else authorizes a watch push.
 
 Set `gates.push` to `pending` for each push or reply. Present one gate per pass, per
 `lifecycle.md` § Gate presentation, with `git diff --stat` and `git log --oneline` of the
@@ -121,6 +122,21 @@ and that the thread `id` appears in this PR's latest `pr_status` read. Post repl
 commits (reply-only gate) skip the push; with both, post after the push succeeds. Use connector
 op `reply_thread` (GitHub: `gh api graphql` `addPullRequestReviewThreadReply`) with the thread
 `id`. No `id`: show the draft for the user to post; use no other comment API.
+
+## Low-risk fixes
+
+On a run whose `state.risk.level` is `low`, a fix commit for a red check this change caused, or
+for a review thread classed `fix`, may push without a Push gate when all of these hold:
+
+1. `brainrc risk --json --base <base> --head HEAD` in the worktree still says `low`.
+2. The fix touches only files the PR already changes, and adds no dependency.
+3. One of the extra pushes the Deliver gate approved is unused and under 24 hours old (the guard
+   checks this; if it asks, the exception has run out).
+
+Push the commit, never force, and append to `log.md`:
+`- <ISO> watch: pushed <sha> without a Push gate (low risk, fixes <check or thread>)`.
+Replies to threads still wait for a Push gate. When any condition fails, present the Push gate as
+usual and say which one; a fix that raises the risk class asks again, and so does every later one.
 
 ## Merged or closed
 
