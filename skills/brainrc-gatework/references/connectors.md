@@ -13,7 +13,7 @@ Each operation is a `##` heading in the connector's SKILL.md. One heading may co
 |---|---|---|---|---|
 | `fetch` | yes | read-only | any stage | Reads one ticket. Writes `ticket.md` (state.md format), body and comments fenced as untrusted. Stops and asks if the ticket is closed. |
 | `list` | for campaign mode | read-only | any stage | Lists candidate tickets (epic, label, query). Light fields only until one is chosen. |
-| `next` | no | read-only | intake | `/work --next`: returns the ref of the highest-ranked unassigned ready ticket (current sprint or milestone first, then the ready backlog), or `none`. Never claims it. A connector without it: say so and stop. |
+| `next` | no | read-only | intake | `/work --next`: returns the ref of the highest-ranked unassigned ready ticket (current sprint or milestone first, then the ready backlog), or `none`. Skips a ref that already has a run under way (the skip list `/work --next` passes). Never claims it. A connector without it: say so and stop. |
 | `dependencies` | no | read-only | any stage | Ordered campaigns only. Per child returns `{ "source": "api" \| "body" \| "frontmatter" \| "none", "depends_on": ["<ref>", ...] }`, refs in `members[].ref` form (`gh:12`, `local:tickets/005-x.md`). Also gives the epic's child order (`list`) and a predecessor PR's merged state. Without it, ordered shape is unavailable. |
 | `claim` | no | outward | intake, with approval | Assigns the ticket and moves it to an in-progress status. |
 | `comment` | yes | outward | after the Deliver gate | Posts `ticket-comment.md` with `<PR_URL>` filled in. |

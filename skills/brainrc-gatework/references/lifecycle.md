@@ -42,8 +42,9 @@ Stages run in this order. [sizing.md](sizing.md) decides which ones run.
    [state.md](state.md)). Run any pack Intake context skills and append their summaries.
    Carry pending records ([watch.md](watch.md#records-after-merge)): for each local branch whose
    `specs/<s>/state.json` has `watch.records: pending` while `<base>`'s copy has no `stage: done`,
-   run `run_records.py carry <worktree> --from <branch> --slug <s>`, set `watch.records: carried` in
-   the copy, and log it.
+   and no other local run branch already holds a copy marked `watch.records: carried` (so one PR
+   carries it, not two), run `run_records.py carry <worktree> --from <branch> --slug <s>`, set
+   `watch.records: carried` in the copy, and log it.
    Files written during intake go into the first checkpoint commit. Record the run as active
    (`python3 <skill>/scripts/active_run.py write <worktree>/specs/<slug>`, state.md § Active run pointer).
 6. Discover project commands with the [brainrc-project-commands](../../brainrc-project-commands/SKILL.md) skill.
@@ -120,5 +121,6 @@ measures, the Deliver gate lists the scheduled check or follow-up ticket draft (
 
 Deliver gate also lists, before `Artifacts:`, a `Changes:` line with the diff stat outside the
 spec folder (`git diff --stat <base>...HEAD -- . ':!specs'`), so the work itself comes first,
+then a `Carried records:` line naming each other run's `specs/<s>/` folder the branch carries (or none),
 and **every outward action verbatim**: branch to push, PR title, ticket comment text, and
 status transition.

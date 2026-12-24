@@ -19,6 +19,9 @@ overrides the detected shape. `--campaign <ref>` on an existing ordered campaign
 (`campaign.md` § Ordered shape).
 If `--next` is given, call the ticket connector's `next` (the one named after the flag, else the
 configured ticket connector, else ask which) and work on the ref it returns as if I had typed it.
+First list the refs that already have a run under way (a `specs/*/state.json`, in the main
+checkout or a run worktree from `run_worktree.py list`, whose `stage` isn't `done`) and have `next`
+skip them, so a second `--next` starts the next ticket instead of resuming this one.
 `none` means nothing is ready: say so and stop. A connector without `next`: say it can't pick the
 next ticket and stop. Never claim or start a ticket `next` didn't return.
 `--budget` sets the run's budget (a campaign's, with `--campaign`): `brainrc-gatework`

@@ -45,7 +45,7 @@ Read only the frontmatter until a member is chosen.
 ## next (read-only, optional)
 
 Among the ticket files in `specs/tickets/` (or the directory given, `--next local:tickets/`),
-pick the one with `status: open`, `ready: true` and no `assignee:` value, lowest `id` first.
+pick the one with `status: open`, `ready: true`, no `assignee:` value and no run under way (the skip list), lowest `id` first.
 Read only the frontmatter. Return its `local:` ref, or `none`.
 
 ## dependencies (read-only, optional)

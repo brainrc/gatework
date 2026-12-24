@@ -73,7 +73,7 @@ add `AND labels = <ready_label>` when it is set):
 1. `project in (<P>) AND assignee is EMPTY AND statusCategory = "To Do" AND sprint in openSprints() ORDER BY Rank ASC`
 2. the same without the sprint clause and with `AND (sprint is EMPTY OR sprint not in openSprints())`
 
-Return `jira:<KEY>` of the first, or `none`. Ask once if `refs` is the default `["*-*"]`: the
+Return `jira:<KEY>` of the first that isn't in the skip list, or `none`. Ask once if `refs` is the default `["*-*"]`: the
 query needs real project keys.
 
 ## claim (outward: intake, only with approval)

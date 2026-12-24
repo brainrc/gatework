@@ -156,7 +156,7 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    Set `watch.records: pending` in it. If a later campaign child's PR is still open, run
    `run_records.py carry <its worktree> --from <branch> --slug <slug>`, set `watch.records: carried` in
    the copy and commit it there (`Records <slug> after merge`): it rides that PR, pushed at its next
-   approved push. Otherwise the next run in this repo carries it at intake (`lifecycle.md` § 0).
+   approved push. Skip this when another open branch already carries it. Otherwise the next run in this repo carries it at intake (`lifecycle.md` § 0).
    Never open a PR just for records.
 7. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`.
    Its branch and commits stay. Exit 1 names work that isn't committed (changes, untracked or
