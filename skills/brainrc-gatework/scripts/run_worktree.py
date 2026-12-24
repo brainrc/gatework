@@ -14,8 +14,10 @@ Prints only the absolute path. Exit 0 ok, 1 refused (main has <branch> checked o
 without --base, path taken by something else), 2 if git fails or the arguments are invalid.
 `list` prints one line per run worktree: slug, branch, `clean`/`dirty`/`missing`, path.
 `remove` removes a clean run worktree (`git worktree remove`, never `--force`; its branch and every
-commit on it stay) and prunes a missing one. Exit 1, naming the files, when it has uncommitted or
-untracked work: ask the user, never force it. Stdlib only, Python 3.11+.
+commit on it stay), or the entry of a missing one. Exit 1, naming the files, when anything there
+isn't committed: changes, untracked or ignored files, submodule changes, or work in a nested
+worktree; only `specs/<slug>/.runs/` may go. Ask the user, never force it. A locked worktree is
+exit 2 (git refuses it). Stdlib only, Python 3.11+.
 """
 from __future__ import annotations
 
@@ -87,9 +89,28 @@ def list_worktrees() -> list[str]:
         if not wt.is_dir():
             state = "missing"
         else:
-            state = "dirty" if git("status", "--porcelain", cwd=wt).stdout.strip() else "clean"
+            state = "dirty" if _left_behind(wt, wt.name) else "clean"
         lines.append(f"{wt.name}\t{ref.removeprefix('refs/heads/') or '-'}\t{state}\t{wt}")
     return lines
+
+
+def _left_behind(path: Path, slug: str) -> list[str]:
+    """Everything in the worktree that isn't committed and that removing it would delete: changes,
+    untracked files whatever status.showUntrackedFiles says, ignored files (.env, build output) and
+    submodule changes. The run's own scratch folder, specs/<slug>/.runs/, is the one exception;
+    a nested worktree in it (.runs/post-merge) counts when it has work of its own."""
+    out = git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none", "--ignored",
+              cwd=path).stdout.splitlines()
+    scratch = f"specs/{slug}/.runs/"
+    names = [line[3:].strip('"') for line in out if line[3:]]
+    left = [n for n in names if not n.startswith(scratch)]
+    runs = path / scratch
+    if runs.is_dir():
+        for nested in sorted(p.parent for p in runs.glob("*/.git")):
+            inner = git("status", "--porcelain", "--untracked-files=all", "--ignored", cwd=nested,
+                        check=False).stdout.splitlines()
+            left += [f"{nested.relative_to(path).as_posix()}/{line[3:]}" for line in inner if line[3:]]
+    return left
 
 
 def remove_worktree(slug: str) -> str:
@@ -98,12 +119,12 @@ def remove_worktree(slug: str) -> str:
     if not any(wt == path for wt, _ in entries[1:]):
         raise Refused(f"{path} is not a run worktree")
     if not path.is_dir():
-        git("worktree", "prune")
-        return f"pruned {path} (its folder was already gone)"
-    changes = git("status", "--porcelain", cwd=path).stdout.splitlines()
-    if changes:
-        names = ", ".join(line[3:] for line in changes[:10]) + (" ..." if len(changes) > 10 else "")
-        raise Refused(f"{path} has uncommitted work ({names}); ask the user before removing it")
+        git("worktree", "remove", str(path))  # only this entry, not a repo-wide prune
+        return f"removed {path} (its folder was already gone)"
+    left = _left_behind(path, slug)
+    if left:
+        names = ", ".join(left[:10]) + (" ..." if len(left) > 10 else "")
+        raise Refused(f"{path} has work that isn't committed ({names}); ask the user before removing it")
     git("worktree", "remove", str(path))
     return f"removed {path}"
 

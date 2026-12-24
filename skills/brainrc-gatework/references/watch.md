@@ -159,5 +159,7 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    approved push. Otherwise the next run in this repo carries it at intake (`lifecycle.md` § 0).
    Never open a PR just for records.
 7. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`.
-   Its branch and commits stay. Exit 1 means uncommitted work: show the files and ask the user;
-   never `--force`. A closed, unmerged PR's run is cleaned up the same way.
+   Its branch and commits stay. Exit 1 names work that isn't committed (changes, untracked or
+   ignored files, a nested worktree's changes): show the files and ask the user; never `--force`.
+   Exit 2 is a git error, such as a locked worktree: show it and leave the worktree. A closed,
+   unmerged PR's run is cleaned up the same way; a measured run cleans up after `measure`.

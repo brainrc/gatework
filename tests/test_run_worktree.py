@@ -97,16 +97,58 @@ class RunWorktreeTest(unittest.TestCase):
         (wt / "new.txt").write_text("x\n")
         r = self.call("remove", "s1")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("uncommitted work (new.txt)", r.stderr)
+        self.assertIn("isn't committed (new.txt)", r.stderr)
         self.assertTrue((wt / "new.txt").is_file())
+
+    def test_remove_of_a_locked_worktree_exits_2(self):
+        wt = self.opened()
+        self.git(self.main, "worktree", "lock", str(wt))
+        self.assertEqual(self.call("remove", "s1").returncode, 2)
+        self.assertTrue(wt.is_dir())
+
+    def test_remove_sees_hidden_untracked_ignored_and_nested_work(self):
+        # Review of gatework #30: status.showUntrackedFiles=no and .gitignore used to hide these.
+        wt = self.opened()
+        (wt / ".gitignore").write_text(".env\nbuild/\n")
+        self.git(wt, "add", "-A")
+        self.git(wt, "commit", "-q", "-m", "ignore")
+        self.git(wt, "config", "status.showUntrackedFiles", "no")
+        for name in ("new.txt", ".env", "build/out.bin"):
+            with self.subTest(name=name):
+                (wt / name).parent.mkdir(parents=True, exist_ok=True)
+                (wt / name).write_text("x\n")
+                r = self.call("remove", "s1")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(name.split("/")[0], r.stderr)
+                self.assertTrue((wt / name).is_file())
+                (wt / name).unlink()
+        shutil.rmtree(wt / "build")
+        runs = wt / "specs/s1/.runs"
+        runs.mkdir(parents=True)
+        (runs / "task.log").write_text("scratch\n")  # the run's own scratch may go
+        self.git(wt, "worktree", "add", "-q", str(runs / "post-merge"), "-b", "pm")
+        (runs / "post-merge" / "edit.txt").write_text("x\n")
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("specs/s1/.runs/post-merge/edit.txt", r.stderr)
+        (runs / "post-merge" / "edit.txt").unlink()
+        self.git(wt, "worktree", "remove", str(runs / "post-merge"))
+        r = self.call("remove", "s1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(wt.exists())
 
     def test_remove_prunes_a_missing_one_and_refuses_others(self):
         wt = self.opened()
         shutil.rmtree(wt)
+        other = self.root / "elsewhere"
+        self.git(self.main, "worktree", "add", "-q", str(other), "-b", "elsewhere")
+        shutil.rmtree(other)  # someone else's missing worktree: not ours to prune
         r = self.call("remove", "s1")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("pruned", r.stdout)
-        self.assertNotIn(str(wt), self.git(self.main, "worktree", "list"))
+        self.assertIn("already gone", r.stdout)
+        listed = self.git(self.main, "worktree", "list")
+        self.assertNotIn(str(wt), listed)
+        self.assertIn(str(other), listed)
         self.assertEqual(self.call("remove", "nope").returncode, 1)
         self.assertEqual(self.call("remove", "../proj").returncode, 2)
 

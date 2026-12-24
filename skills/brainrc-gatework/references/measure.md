@@ -45,6 +45,7 @@ or after deliver when there is no `watch`), checkpoint and stop. A closed, unmer
 5. **Outcome gate** (`gates.outcome`; outward, stops even in an `auto` run): the ticket comment with the outcome,
    and for each `missed` measure a follow-up ticket draft. Post or create only what it approves.
 6. Append `## Outcome` to `retro.md` (skip if present), then `stage: done` and the done checkpoint.
+7. Clean up the run's worktree as [watch.md](watch.md#merged-or-closed) step 7 says.
 
 ## Fixture hook
 

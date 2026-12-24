@@ -105,6 +105,43 @@ class RunRecordsTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("specs/living/cli.md", r.stderr)
 
+    def conflict(self, files_main: dict[str, str], files_branch: dict[str, str]) -> None:
+        self.git("checkout", "-q", "main")
+        self.write(files_main)
+        self.commit("main side")
+        self.git("checkout", "-q", "002-b")
+        self.write(files_branch)
+        self.commit("branch side")
+        self.git("merge", "main", ok=False)
+
+    def test_a_folder_with_no_state_json_is_not_a_record(self):
+        # Review of gatework #30: a test file under specs/api/ took main's copy, and specs/tickets/ would.
+        self.conflict({"specs/api/test_x.py": "main\n", "specs/tickets/007-x.md": "main\n"},
+                      {"specs/api/test_x.py": "branch\n", "specs/tickets/007-x.md": "branch\n"})
+        r = self.call("resolve", str(self.repo), "--slug", "002-b")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("specs/api/test_x.py", r.stderr)
+        self.assertIn("specs/tickets/007-x.md", r.stderr)
+        self.assertIn("AA specs/api/test_x.py", self.git("status", "--porcelain").stdout)  # left conflicted
+
+    def test_a_project_specs_dir_is_settled_with_specs_dir(self):
+        self.git("checkout", "-q", "main")
+        self.write({"dev/specs/001-a/state.json": '{"stage": "done"}\n'})
+        self.commit("main dev records")
+        self.git("checkout", "-q", "002-b")
+        self.write({"dev/specs/001-a/state.json": '{"stage": "watch"}\n',
+                    "dev/specs/002-b/state.json": '{"stage": "verify"}\n'})
+        self.commit("branch dev records")
+        self.git("merge", "main", ok=False)
+        self.git("checkout", "--theirs", "--", "specs/001-a/state.json")
+        self.git("checkout", "--ours", "--", "specs/campaign-e/campaign.json")
+        self.git("add", "specs")
+        self.assertEqual(self.call("resolve", str(self.repo), "--slug", "002-b").returncode, 1)
+        r = self.call("resolve", str(self.repo), "--slug", "002-b", "--specs-dir", "dev/specs")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.repo / "dev/specs/001-a/state.json").read_text(), '{"stage": "done"}\n')
+        self.assertEqual(self.call("resolve", str(self.repo), "--slug", "x", "--specs-dir", "../up").returncode, 2)
+
     def test_nothing_to_resolve(self):
         r = self.call("resolve", str(self.repo), "--slug", "002-b")
         self.assertEqual(r.returncode, 1)
@@ -117,6 +154,13 @@ class RunRecordsTest(unittest.TestCase):
         self.assertEqual(self.call("carry", str(self.repo), "--from", "nope", "--slug", "002-b").returncode, 1)
         self.assertEqual(self.call("carry", str(self.repo), "--from", "main", "--slug", "002-b").returncode, 1)
         self.assertEqual(self.call("carry", str(self.repo), "--from", "002-b", "--slug", "../x").returncode, 2)
+        self.git("checkout", "-q", "-b", "004-d", "002-b")
+        self.write({"dev/specs/004-d/state.json": '{"stage": "done"}\n'})
+        self.commit("dev records")
+        self.git("checkout", "-q", "003-c")
+        r = self.call("carry", str(self.repo), "--from", "004-d", "--slug", "004-d", "--specs-dir", "dev/specs")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("dev/specs/004-d/state.json", self.git("diff", "--cached", "--name-only").stdout)
 
 
 if __name__ == "__main__":

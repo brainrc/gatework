@@ -3,13 +3,15 @@
 post-merge records on the next PR.
 
 Usage:
-  run_records.py resolve <worktree> --slug <slug>
-  run_records.py carry <worktree> --from <branch> --slug <slug>
+  run_records.py resolve <worktree> --slug <slug> [--specs-dir specs]
+  run_records.py carry <worktree> --from <branch> --slug <slug> [--specs-dir specs]
 
-`resolve` runs after `git -C <worktree> merge <main>` stopped with conflicts. Each conflicted path in
-another run's folder (`specs/<other>/`) takes main's copy, since main holds that run's latest records;
-in this run's own folder (`specs/<slug>/`) or a campaign folder (`specs/campaign-*/`) it keeps the
-branch's copy, which the stack wrote last. Then it stages them and, when nothing else conflicts,
+`resolve` runs after `git -C <worktree> merge <main>` stopped with conflicts. A run's records are a
+folder under the specs dir (`specs`, or the project's own, such as `dev/specs`) that holds a
+`state.json` on either side of the merge, or a `campaign-*` folder that holds a `campaign.json`;
+`living/` and `tickets/` never are. Each conflicted path in another run's records takes main's copy,
+since main holds that run's latest records; in this run's own folder or a campaign folder it keeps
+the branch's copy, which the stack wrote last. Then it stages them and, when nothing else conflicts,
 commits the merge. Any other conflicted path is left as it is and named: exit 1, a stop (never guess
 code). `carry` copies `specs/<slug>/` from a merged run's branch into the worktree and stages it,
 only that folder, so its post-merge records ride the next PR. Exit 0 ok, 1 refused, 2 git or argument
@@ -37,23 +39,36 @@ def git(wt: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess
     return out
 
 
-def side(path: str, slug: str) -> str | None:
+NOT_RUNS = ("living", "tickets")
+
+
+def _on_either_side(wt: Path, path: str) -> bool:
+    return any(git(wt, "cat-file", "-e", f"{rev}:{path}", check=False).returncode == 0
+               for rev in ("HEAD", "MERGE_HEAD"))
+
+
+def side(wt: Path, path: str, slug: str, specs: str = "specs") -> str | None:
     """Which copy a conflicted record takes: `theirs` (main), `ours` (the branch), or None (not a record)."""
-    parts = path.split("/")
-    if len(parts) < 3 or parts[0] != "specs" or not parts[1] or parts[1] == "living":
+    prefix = specs.strip("/") + "/"
+    if not path.startswith(prefix):
         return None
-    if parts[1] == slug or parts[1].startswith("campaign-"):
-        return "ours"
-    return "theirs"
+    parts = path[len(prefix):].split("/")
+    folder = parts[0]
+    if len(parts) < 2 or folder in NOT_RUNS or not SLUG.fullmatch(folder):
+        return None
+    marker = "campaign.json" if folder.startswith("campaign-") else "state.json"
+    if not _on_either_side(wt, f"{prefix}{folder}/{marker}"):
+        return None
+    return "ours" if folder == slug or folder.startswith("campaign-") else "theirs"
 
 
-def resolve(wt: Path, slug: str) -> list[str]:
+def resolve(wt: Path, slug: str, specs: str = "specs") -> list[str]:
     conflicted = [p for p in git(wt, "diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0") if p]
     if not conflicted:
         raise Refused("no merge conflicts to resolve")
     done, other = [], []
     for path in conflicted:
-        which = side(path, slug)
+        which = side(wt, path, slug, specs)
         if which is None:
             other.append(path)
             continue
@@ -70,8 +85,8 @@ def resolve(wt: Path, slug: str) -> list[str]:
     return done
 
 
-def carry(wt: Path, branch: str, slug: str) -> str:
-    folder = f"specs/{slug}"
+def carry(wt: Path, branch: str, slug: str, specs: str = "specs") -> str:
+    folder = f"{specs.strip('/')}/{slug}"
     if git(wt, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode != 0:
         raise Refused(f"no local branch '{branch}'")
     if not git(wt, "ls-tree", "-d", f"refs/heads/{branch}", folder).stdout.strip():
@@ -86,20 +101,24 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("resolve")
     r.add_argument("worktree", type=Path)
     r.add_argument("--slug", required=True)
+    r.add_argument("--specs-dir", default="specs")
     c = sub.add_parser("carry")
     c.add_argument("worktree", type=Path)
     c.add_argument("--from", dest="branch", required=True)
     c.add_argument("--slug", required=True)
+    c.add_argument("--specs-dir", default="specs")
     args = ap.parse_args(argv)
+    if args.specs_dir.startswith("-") or ".." in args.specs_dir.split("/") or Path(args.specs_dir).is_absolute():
+        ap.error(f"invalid specs dir {args.specs_dir!r}")
     if not SLUG.fullmatch(args.slug) or ".." in args.slug:
         ap.error(f"invalid slug {args.slug!r}")
     if args.cmd == "carry" and args.branch.startswith("-"):
         ap.error(f"invalid branch {args.branch!r}")
     try:
         if args.cmd == "resolve":
-            print("\n".join(["merged; records settled:", *resolve(args.worktree, args.slug)]))
+            print("\n".join(["merged; records settled:", *resolve(args.worktree, args.slug, args.specs_dir)]))
         else:
-            print(carry(args.worktree, args.branch, args.slug))
+            print(carry(args.worktree, args.branch, args.slug, args.specs_dir))
     except Refused as e:
         print(f"ERROR {e}", file=sys.stderr)
         return 1
