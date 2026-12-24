@@ -141,13 +141,18 @@ each task in a wave of one, for each task in `plan.md` order whose status isn't 
    task, mark it `done`.
 
 Then **batched review** of `git diff <base>...HEAD`, excluding tasks already reviewed:
-the same reviewer routing as step 3, in parallel. CRITICAL/HIGH (step 4) → add fix
+the same reviewer routing as step 3, in parallel, each dispatched with proof only
+(`handoff.md` § Dispatch prompt). On a high-risk run (`state.risk.level: high`), add a second,
+independent `brainrc-code-reviewer`: its own dispatch, no sight of the first's findings, and a
+different model where the harness lets the engine choose one. Merge both findings lists. CRITICAL/HIGH (step 4) → add fix
 tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.reviews`
 (`first_pass` +1 when a review returns no CRITICAL/HIGH).
 
 ## Deliver stage
 
-1. Present the Deliver gate with every outward action verbatim (branch, PR title/body
+1. On a high-risk run, first follow the brainrc-blast-radius skill: the gate shows its summary
+   and every `not checked` row.
+   Present the Deliver gate with every outward action verbatim (branch, PR title/body
    path, ticket comment, status change), plus any pack Deliver checks, each marked done,
    not applicable, or not run, and the findings of pack reviewers without veto, as advisory.
    Pack Unavailable gates are listed as `not run, unavailable`, after

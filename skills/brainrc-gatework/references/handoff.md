@@ -61,6 +61,11 @@ in exactly this format:
 **Did:** … **Evidence:** … **Changed files:** … **Findings:** (reviewers) … **Open issues:** … **Next:** …
 ```
 
+**A reviewer's dispatch is proof only.** Its `Read:` line names the diff range, the
+verification output (`verify.md`, `.runs/<task>-*.log`), `spec.md` and the task's `plan.md`
+entry, and nothing else: no `log.md`, no other handoff, no summary of what the implementer
+says it did. Every finding comes back in its one handoff.
+
 When a task must follow a rule the spec or plan states (a precedence, which record wins, a
 name), quote that rule word for word in the dispatch, or name the section to read. Never
 paraphrase it.

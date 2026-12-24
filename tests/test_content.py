@@ -244,6 +244,24 @@ class TriggerCasesTest(unittest.TestCase):
         self.assertIn("raises the risk class asks again", fixes)
         self.assertIn("§ Low-risk fixes", body("brainrc-gatework"))
 
+    def test_a_review_sees_proof_only_and_high_risk_gets_two(self):
+        # brainrc #434: no implementer narrative in a reviewer's dispatch; two reviews on high risk.
+        handoff = (SKILLS / "brainrc-gatework/references/handoff.md").read_text()
+        proof = handoff[handoff.index("**A reviewer's dispatch is proof only.**"):]
+        proof = proof[:proof.index("\n\n")]
+        self.assertIn("no `log.md`, no other handoff", proof)
+        reviewer = (AGENTS / "brainrc-code-reviewer.md").read_text()
+        self.assertIn("don't\nread `log.md`", reviewer)
+        skill = body("brainrc-gatework")
+        self.assertIn("add a second,\nindependent `brainrc-code-reviewer`", skill)
+
+    def test_a_high_risk_deliver_lists_its_blast_radius(self):
+        # brainrc #435
+        skill = body("brainrc-gatework")
+        deliver = skill[skill.index("## Deliver stage"):skill.index("## Auto mode")]
+        self.assertLess(deliver.index("brainrc-blast-radius"), deliver.index("Present the Deliver gate"))
+        self.assertIn("not checked", body("brainrc-blast-radius"))
+
     def test_every_domain_skill_has_a_positive_and_a_negative_trigger(self):
         cases = tomllib.loads((ROOT / "evals/triggers.toml").read_text())["case"]
         skills = domain_skills()

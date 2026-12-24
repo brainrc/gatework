@@ -44,3 +44,13 @@ forbid = ["brainrc-commit-message"]
 prompt = "Correct the typo in the README's install section."
 expect = []
 forbid = ["brainrc-correct"]
+
+[[case]]
+prompt = "Before we ship this change to the guard hook, list everything that depends on it and how each was tested."
+expect = ["brainrc-blast-radius"]
+forbid = ["brainrc-correct"]
+
+[[case]]
+prompt = "How big is the diff on this branch?"
+expect = []
+forbid = ["brainrc-blast-radius"]
