@@ -428,10 +428,11 @@ class BudgetTest(PackCase):
         self.assertNotIn("## Budget", self.sync())
 
     def test_bad_budgets_fail(self):
-        for budget in ({}, {"hours": 1}, {"minutes": 0}, {"usd": "5"}, {"tokens": True}, [60]):
+        for budget in ({}, {"hours": 1}, {"minutes": 0}, {"usd": "5"}, {"tokens": True}, [60],
+                       {"minutes": float("inf")}, {"usd": float("nan")}):
             with self.subTest(budget=budget):
                 self.assertEqual(VALIDATOR.check_extensions({"budget": budget}, "w", set(), set()),
-                                 ["w: budget must be a table of tokens, usd and minutes, each more than 0"])
+                                 ["w: budget must be a table of tokens, usd and minutes, each a finite number more than 0"])
 
     def test_this_machine_may_set_a_budget(self):
         self.assertEqual(VALIDATOR.check_extensions({"budget": {"minutes": 30}}, "~/brainrc/brainrc.local.toml",

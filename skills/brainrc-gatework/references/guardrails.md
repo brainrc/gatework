@@ -42,13 +42,14 @@ new file in the task's `files`, add +1 to `metrics.interventions`, and continue.
 `state.budget` caps a run: `{ "tokens": N, "usd": X, "minutes": N }`, any of the three. It comes from
 `--budget tokens=…,usd=…,minutes=…` (`run_budget.py parse` checks it), else `extensions.md` § This
 machine's `budget`, else § Budget (packs, the smallest of each limit), else the default
-`{ "minutes": 240 }`. Minutes don't count time a gate waited for the user. State the budget and its
+`{ "minutes": 240 }`. A run's minutes stop at its Deliver gate, so watch, records, clean-up and
+measure never count, and leave out time a gate waited for the user (a campaign's, overlaps once). State the budget and its
 source in the intake line. A campaign's `campaign.json` → `budget` covers all its children together;
 each child keeps its own as well.
 
 Before every stage and every dispatch, run `python3 <skill>/scripts/run_budget.py check specs/<slug>`
-(and `specs/campaign-<slug>` in a campaign), adding `--tokens`/`--usd` when the harness reports
-this run's usage. Exit 3 is a stop: set `blocked.reason` to `budget: <its exceeded line>`, e.g.
+(and `specs/campaign-<slug>` in a campaign), adding `--tokens`/`--usd` to the run's check when the
+harness reports this run's usage; the campaign's check takes neither. Exit 3 is a stop: set `blocked.reason` to `budget: <its exceeded line>`, e.g.
 `budget: exceeded minutes 245/240`, checkpoint, and name the budget in the report (`--oneshot`: the
 draft PR `[blocked] <ref>: run budget reached`). A limit printed `unchecked` has no figure: name it in
 the intake line once, never guess one. Resuming a budget stop needs the user to raise the budget.

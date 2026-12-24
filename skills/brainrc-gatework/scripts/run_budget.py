@@ -7,10 +7,12 @@ Usage:
 
 `parse` prints the budget as JSON for `state.json` → `budget` (or `campaign.json` → `budget`);
 exit 2 on a bad value. `check` reads `budget` and `started_at` (`metrics.started_at` in a run) and
-prints one line per limit. Minutes are wall minutes since the start, less the time gates waited for
-the user (`metrics.gates.*`: presented_at to approved_at). For a campaign, the gate waits of every
-member run found under the same `specs/` count too. Tokens and USD are the harness's figures given
-with `--tokens`/`--usd`; without them, `ccusage daily` totals from the start date to today, an upper
+prints one line per limit. A run's minutes run from its start to its Deliver gate (or now), less the
+time gates waited for the user (`metrics.gates.*`: presented_at to approved_at, or to now for one
+still waiting), so watch and measure never count. A campaign's run until now, less every gate wait of
+the campaign and of its member runs under the same `specs/`, overlaps counted once. Tokens and USD
+are the harness's figures given with `--tokens`/`--usd` (not for a campaign, whose spend is every
+member's); without them, `ccusage daily` totals from the start date to today, an upper
 bound (they include other work on those days); with neither, the limit is `unchecked`.
 Exit 3 when any limit is reached, naming it (`exceeded minutes 245/240`); else 0. Stdlib only.
 """
@@ -61,16 +63,39 @@ def _time(value) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-def gate_wait_minutes(state: dict) -> float:
-    total = 0.0
+Interval = tuple[datetime, datetime]
+
+
+def gate_waits(state: dict, end: datetime) -> list[Interval]:
+    """When the run waited at a gate for the user: presented_at to approved_at, or to `end` for a
+    gate still waiting."""
+    waits = []
     gates = (state.get("metrics") or {}).get("gates") or {}
     for gate in gates.values() if isinstance(gates, dict) else ():
         if not isinstance(gate, dict):
             continue
         presented, approved = _time(gate.get("presented_at")), _time(gate.get("approved_at"))
-        if presented and approved and approved > presented:
-            total += (approved - presented).total_seconds() / 60
+        if presented and (approved or end) > presented:
+            waits.append((presented, min(approved or end, end)))
+    return waits
+
+
+def _merged_minutes(intervals: list[Interval], start: datetime, end: datetime) -> float:
+    """Minutes covered by the intervals inside start..end, overlaps counted once."""
+    total, reach = 0.0, start
+    for a, b in sorted((max(a, start), min(b, end)) for a, b in intervals):
+        if b <= reach:
+            continue
+        total += (b - max(a, reach)).total_seconds() / 60
+        reach = b
     return total
+
+
+def _deliver_at(state: dict) -> datetime | None:
+    """When the run reached its Deliver gate: the clock stops there, so watch, records, clean-up
+    and measure never count against the budget."""
+    gate = ((state.get("metrics") or {}).get("gates") or {}).get("deliver")
+    return _time(gate.get("presented_at")) if isinstance(gate, dict) else None
 
 
 def _read(path: Path) -> dict:
@@ -83,22 +108,33 @@ def _read(path: Path) -> dict:
     return data
 
 
-def load(run: Path) -> tuple[dict, datetime | None, float]:
-    """The budget, the start time and the gate-wait minutes of a run or a campaign folder."""
+def load(run: Path, now: datetime) -> tuple[dict, datetime | None, float, bool]:
+    """(budget, start, working minutes, is a campaign) of a run or a campaign folder. Working
+    minutes run from the start to the Deliver gate (or now), less the time gates waited for the
+    user; a campaign's waits are every member's and its own, overlaps counted once."""
     if (run / "campaign.json").is_file():
         data = _read(run / "campaign.json")
+        started = _time(data.get("started_at"))
         refs = {m.get("ref") for m in data.get("members", []) if isinstance(m, dict)}
-        waits = gate_wait_minutes(data)
+        waits = gate_waits(data, now)
         for path in sorted(run.parent.glob("*/state.json")):
             try:
                 state = _read(path)
             except ValueError:
                 continue
             if (state.get("ticket") or {}).get("ref") in refs:
-                waits += gate_wait_minutes(state)
-        return data.get("budget") or {}, _time(data.get("started_at")), waits
+                waits += gate_waits(state, now)
+        minutes = 0.0
+        if started and now > started:
+            minutes = (now - started).total_seconds() / 60 - _merged_minutes(waits, started, now)
+        return data.get("budget") or {}, started, minutes, True
     data = _read(run / "state.json")
-    return data.get("budget") or {}, _time((data.get("metrics") or {}).get("started_at")), gate_wait_minutes(data)
+    started = _time((data.get("metrics") or {}).get("started_at"))
+    end = min(_deliver_at(data) or now, now)
+    minutes = 0.0
+    if started and end > started:
+        minutes = (end - started).total_seconds() / 60 - _merged_minutes(gate_waits(data, end), started, end)
+    return data.get("budget") or {}, started, minutes, False
 
 
 def ccusage(since: datetime, until: datetime, timeout: float = 30) -> tuple[float, float] | None:
@@ -120,12 +156,15 @@ def ccusage(since: datetime, until: datetime, timeout: float = 30) -> tuple[floa
 
 
 def check(run: Path, tokens: float | None, usd: float | None, now: datetime) -> tuple[int, list[str]]:
-    budget, started, waits = load(run)
+    budget, started, minutes, campaign = load(run, now)
+    if campaign and (tokens is not None or usd is not None):
+        raise ValueError("a campaign's spend is every member's: leave --tokens and --usd off, "
+                         "and ccusage's totals are used")
     if not isinstance(budget, dict) or not budget:
         return 0, ["no budget set"]
     spent: dict[str, tuple[float, str]] = {}
     if started:
-        spent["minutes"] = (max(0.0, (now - started).total_seconds() / 60 - waits), "")
+        spent["minutes"] = (max(0.0, minutes), "")
     if tokens is not None:
         spent["tokens"] = (tokens, "")
     if usd is not None:

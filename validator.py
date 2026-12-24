@@ -100,11 +100,11 @@ def _budget_errors(budget, where: str) -> list[str]:
     """`budget = { tokens = N, usd = X, minutes = N }`: default run limits (#20)."""
     if budget is None:
         return []
-    usage = f"{where}: budget must be a table of tokens, usd and minutes, each more than 0"
+    usage = f"{where}: budget must be a table of tokens, usd and minutes, each a finite number more than 0"
     if not isinstance(budget, dict) or not budget or set(budget) - set(BUDGET_LIMITS):
         return [usage]
     numbers = (int, float)
-    if not all(isinstance(v, numbers) and not isinstance(v, bool) and v > 0 for v in budget.values()):
+    if not all(isinstance(v, numbers) and not isinstance(v, bool) and 0 < v < float("inf") for v in budget.values()):
         return [usage]
     return []
 

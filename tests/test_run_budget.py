@@ -61,8 +61,15 @@ class RunBudgetTest(unittest.TestCase):
         self.state({"minutes": 60}, gates={"spec": {"presented_at": "2026-12-01T10:30:00Z",
                                                     "approved_at": "2026-12-01T11:30:00Z"},
                                            "plan": {"presented_at": "2026-12-01T11:45:00Z"}})
-        p = self.call("check", str(self.run), "--now", NOW)
-        self.assertEqual((p.returncode, p.stdout), (3, "exceeded minutes 60/60\n"))
+        p = self.call("check", str(self.run), "--now", NOW)  # 120 less the spec wait and the open plan gate
+        self.assertEqual((p.returncode, p.stdout), (0, "ok minutes 45/60\n"))
+
+    def test_the_clock_stops_at_the_deliver_gate(self):
+        # Review of gatework #30: a watch resumed the next day read "exceeded minutes 1415/240".
+        self.state({"minutes": 240}, gates={"deliver": {"presented_at": "2026-12-01T11:00:00Z",
+                                                        "approved_at": "2026-12-01T11:05:00Z"}})
+        p = self.call("check", str(self.run), "--now", "2026-12-02T09:35:00Z")
+        self.assertEqual((p.returncode, p.stdout), (0, "ok minutes 60/240\n"))
 
     def test_reported_tokens_and_usd(self):
         self.state({"tokens": 1000, "usd": 2})
@@ -97,14 +104,17 @@ class RunBudgetTest(unittest.TestCase):
         camp = self.specs / "campaign-epic"
         camp.mkdir()
         (camp / "campaign.json").write_text(json.dumps({
-            "ref": "local:tickets/epic.md", "started_at": "2026-12-01T09:00:00Z", "budget": {"minutes": 150},
+            "ref": "local:tickets/epic.md", "started_at": "2026-12-01T09:00:00Z", "budget": {"minutes": 160},
             "members": [{"ref": "local:tickets/a.md"}, {"ref": "local:tickets/b.md"}]}))
         wait = {"spec": {"presented_at": "2026-12-01T09:10:00Z", "approved_at": "2026-12-01T09:40:00Z"}}
         self.state({}, gates=wait, ref="local:tickets/a.md", run=self.specs / "a")
         self.state({}, gates=wait, ref="local:tickets/b.md", run=self.specs / "b")
         self.state({}, gates=wait, ref="local:tickets/other.md", run=self.specs / "other")
-        p = self.call("check", str(camp), "--now", NOW)
-        self.assertEqual((p.returncode, p.stdout), (0, "ok minutes 120/150\n"))
+        p = self.call("check", str(camp), "--now", NOW)  # 180, less one 30-minute wait both members shared
+        self.assertEqual((p.returncode, p.stdout), (0, "ok minutes 150/160\n"))
+        p = self.call("check", str(camp), "--tokens", "5", "--now", NOW)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("leave --tokens and --usd off", p.stderr)
 
     def test_unreadable_state_is_an_error(self):
         (self.run / "state.json").write_text("{")
