@@ -17,13 +17,13 @@ gate of a standard run (the plan is still written), unless --floor says a sizing
 (security, IAM, prod config, migrations: `sizing.md`), which keeps it medium. A large run stops
 after its Spec gate whatever the risk.
 
-push-fix is the one command the Deliver gate approves for in-scope fixes on a low-risk run
-(`watch.md` § Low-risk fixes). It pushes the branch only when the diff against <base> still grades
-low with at least one file, every unpushed commit touches only files the PR already changes, and
-none of them is a dependency manifest or lockfile, and the run's Deliver gate was approved under 24
-hours ago with fewer than three of these pushes used (`watch.low_risk_pushes` in state.json, which
-it counts); otherwise it says why, pushes nothing and exits 3. It never forces. The guard can't see
-the push it makes, so these checks, not the guard, are what hold it to the gate's word.
+push-fix is the command a low-risk run's approved Push gate runs for an in-scope fix (`watch.md`
+§ Low-risk fixes). It reads HEAD once and pushes that sha only when <branch> is the run's branch,
+checked out and no base branch, <base> is the PR's base, the sha is the one the Push gate showed
+(`gates.push_sha`), the diff still grades low with at least one file, every unpushed file is one the
+PR already changes, and none is a dependency manifest or lockfile; otherwise it says why, pushes
+nothing and exits 3. It never forces. The guard doesn't see the push it makes, so it runs only
+behind an approved Push gate.
 
 Exit 2 on a bad argument: treat the risk as `unknown`. Stdlib only.
 """
@@ -34,7 +34,6 @@ import fnmatch
 import json
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ALL = ["intake", "spec", "plan", "implement", "verify", "document", "deliver", "done"]
@@ -88,45 +87,40 @@ def _git(cwd: str | None, *args: str) -> list[str]:
     return [line for line in done.stdout.splitlines() if line]
 
 
-EXTRA_PUSHES = 3
-EXTRA_HOURS = 24
-
-
-def _budget(state: dict, now: datetime) -> str | None:
-    """Why the Deliver gate's extra pushes can't be used now, or None when one is left."""
-    if (state.get("gates") or {}).get("deliver") != "approved":
-        return "the Deliver gate isn't approved"
-    at = (((state.get("metrics") or {}).get("gates") or {}).get("deliver") or {}).get("approved_at")
-    try:
-        approved = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return "the Deliver gate has no approved_at"
-    if approved.tzinfo is None:
-        approved = approved.replace(tzinfo=timezone.utc)
-    if now - approved > timedelta(hours=EXTRA_HOURS):
-        return f"the Deliver gate was approved over {EXTRA_HOURS} hours ago"
-    if int((state.get("watch") or {}).get("low_risk_pushes", 0)) >= EXTRA_PUSHES:
-        return f"all {EXTRA_PUSHES} extra pushes are used"
-    return None
-
-
 def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cwd: str | None = None,
-             brainrc: tuple[str, ...] = ("brainrc",), now: datetime | None = None) -> tuple[bool, str]:
-    """Push HEAD to remote/branch when the fix is still low risk and inside the PR; else (False, why)."""
+             brainrc: tuple[str, ...] = ("brainrc",)) -> tuple[bool, str]:
+    """Push one fix sha to remote/branch when it is still low risk and inside the PR; else (False, why).
+
+    Run behind an approved Push gate (`watch.md` § Low-risk fixes): the guard doesn't see the push
+    this makes, so the gate, not this command, is the approval."""
     try:
         state = json.loads(Path(state_path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return False, f"can't read {state_path}: {e}"
-    if why := _budget(state, now or datetime.now(timezone.utc)):
-        return False, why
-    verdict = grade([], base=base, cwd=cwd, brainrc=brainrc)
+    try:
+        sha = _git(cwd, "rev-parse", "HEAD")[0]  # one sha: graded, diffed and pushed, so a later commit can't ride along
+        current = _git(cwd, "rev-parse", "--abbrev-ref", "HEAD")[0]
+    except RuntimeError as e:
+        return False, str(e)
+    head_ref = subprocess.run(["git", "symbolic-ref", "--quiet", "--short", f"refs/remotes/{remote}/HEAD"],
+                              capture_output=True, text=True, cwd=cwd).stdout.strip()  # unset in some clones
+    default = head_ref.split("/", 1)[-1] if head_ref else ""
+    if branch != state.get("branch") or branch != current:
+        return False, f"{branch} isn't this run's branch ({state.get('branch')}) and the one checked out ({current})"
+    if branch in {default, state.get("base"), "main", "master"}:
+        return False, f"{branch} is a base branch"
+    if base not in {state.get("base"), f"{remote}/{state.get('base')}"}:
+        return False, f"--base {base} isn't the PR's base ({state.get('base')})"
+    if (want := (state.get("gates") or {}).get("push_sha")) and want != sha:
+        return False, f"HEAD {sha[:12]} isn't the sha the Push gate showed ({str(want)[:12]})"
+    verdict = grade([], base=base, head=sha, cwd=cwd, brainrc=brainrc)
     if verdict["level"] != "low":
         return False, f"the diff grades {verdict['level']}" + (f" ({verdict['why']})" if "why" in verdict else "")
     try:
         _git(cwd, "fetch", "--quiet", remote, branch)
         pushed = f"{remote}/{branch}"
-        unpushed = set(_git(cwd, "diff", "--name-only", f"{pushed}..HEAD"))
-        in_pr = set(_git(cwd, "diff", "--name-only", f"{base}...{pushed}"))
+        unpushed = set(_git(cwd, "diff", "--no-renames", "--name-only", f"{pushed}..{sha}"))
+        in_pr = set(_git(cwd, "diff", "--no-renames", "--name-only", f"{base}...{pushed}"))
     except RuntimeError as e:
         return False, str(e)
     if not unpushed:
@@ -135,12 +129,11 @@ def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cw
         return False, "touches files the PR doesn't change: " + ", ".join(outside)
     if manifests := sorted(f for f in unpushed if any(fnmatch.fnmatch(f.rsplit("/", 1)[-1], m) for m in MANIFESTS)):
         return False, "changes a dependency file: " + ", ".join(manifests)
-    done = subprocess.run(["git", "push", remote, f"HEAD:{branch}"], capture_output=True, text=True, cwd=cwd)
+    done = subprocess.run(["git", "push", remote, f"{sha}:refs/heads/{branch}"], capture_output=True, text=True,
+                          cwd=cwd)
     if done.returncode:
         return False, f"git push failed: {done.stderr.strip()}"
-    state.setdefault("watch", {})["low_risk_pushes"] = int(state["watch"].get("low_risk_pushes", 0)) + 1
-    Path(state_path).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-    return True, f"pushed {len(unpushed)} file(s) to {remote}/{branch} ({state['watch']['low_risk_pushes']} of {EXTRA_PUSHES})"
+    return True, f"pushed {sha[:12]} ({len(unpushed)} file(s)) to {remote}/{branch}"
 
 
 def mask(size: str, risk: str = "unknown", floor: bool = False) -> dict:

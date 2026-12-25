@@ -234,20 +234,17 @@ class TriggerCasesTest(unittest.TestCase):
         self.assertRegex(state, r"\| `approvals` \| Written only by `brainrc gate approve`")
 
     def test_a_low_risk_fix_pushes_only_while_the_diff_stays_low(self):
-        # brainrc #421: the exception to the Push gate re-grades the diff and logs each push.
+        # brainrc #421: a low-risk fix push re-grades the diff behind its Push gate and logs each push.
         watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
         fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
-        # Gatework #35 review: the gate approves a command that checks, never the raw push.
+        # Gatework #35 review: the Push gate stays, and push-fix checks the fix behind it.
+        self.assertIn("still waits for an approved Push\ngate", fixes)
         self.assertIn("run_gates.py push-fix <branch> --base <base> --state <state.json>", fixes)
-        self.assertIn("fewer than three of these\npushes used", fixes)
-        self.assertIn("never the worktree's copy", fixes)
-        self.assertIn("a raw `git push` is not approved", fixes)
-        self.assertIn("without a Push gate (low risk", fixes)
-        self.assertIn("Replies to threads still wait for a Push gate", fixes)
-        self.assertIn("raises the risk asks again", fixes)
+        self.assertIn("never the\nworktree's copy", fixes)
+        self.assertIn("brainrc #490", fixes)
         skill = body("brainrc-gatework")
         self.assertIn("§ Low-risk fixes", skill)
-        self.assertIn("never the raw push", skill)
+        self.assertIn("still waits for its Push gate", skill)
         sizing = (SKILLS / "brainrc-gatework/references/sizing.md").read_text()
         self.assertIn("an empty change is never\nlow", sizing)
         self.assertIn("`--floor`", sizing)

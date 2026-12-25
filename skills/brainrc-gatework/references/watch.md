@@ -104,8 +104,8 @@ in `watch.thread_log` is never handled or counted again. State holds keys only, 
 
 ## Push gate
 
-⛔ Never push without an approved Push gate. The one exception is § Low-risk fixes, which the
-user approved at the Deliver gate. Nothing else authorizes a watch push.
+⛔ Never push without an approved Push gate. Nothing else authorizes a watch push, on a low-risk
+run too (§ Low-risk fixes).
 
 Set `gates.push` to `pending` for each push or reply. Present one gate per pass, per
 `lifecycle.md` § Gate presentation, with `git diff --stat` and `git log --oneline` of the
@@ -126,23 +126,21 @@ op `reply_thread` (GitHub: `gh api graphql` `addPullRequestReviewThreadReply`) w
 ## Low-risk fixes
 
 On a run whose Deliver grade (`state.risk.level`, `source: diff`) is `low`, a fix commit for a red
-check this change caused, or for a review thread classed `fix`, may push without a Push gate, by
-running the command the Deliver gate approved, from the installed skill, never the worktree's copy:
+check this change caused, or for a review thread classed `fix`, still waits for an approved Push
+gate. Once it is approved, push it with this command, from the installed skill, never the
+worktree's copy, in place of `git push`:
 
 `python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base> --state <state.json>`
 
-It checks for itself that the diff still grades `low` with at least one file, that every unpushed
-commit touches only files the PR already changes, that none of them is a dependency manifest or
-lockfile, and that the Deliver gate was approved under 24 hours ago with fewer than three of these
-pushes used (it counts them in `watch.low_risk_pushes`), then pushes (never forced). Exit 3 means it
-pushed nothing and says which check failed. The guard can't see the push it makes, so these checks
-are what hold it to the gate; a raw `git push` is not approved and asks as usual.
+It reads HEAD once and pushes that sha, never forced, only when `<branch>` is the run's branch,
+checked out and no base branch, `<base>` is the PR's base, the sha is the one the gate showed
+(`gates.push_sha`), the diff still grades `low` with at least one file, every unpushed file is one
+the PR already changes, and none is a dependency manifest or lockfile. Exit 3 means it pushed
+nothing and says which check failed: say so, and push the gate's sha with `git push` only if the
+user approves again with that reason shown. The guard doesn't see the push `push-fix` makes, so the
+Push gate is the approval; dropping the gate for these fixes waits on brainrc #490.
 
-On success, append to `log.md`:
-`- <ISO> watch: pushed <sha> without a Push gate (low risk, fixes <check or thread>)`.
-Replies to threads still wait for a Push gate. When `push-fix` refuses, or the guard asks, present
-the Push gate as usual and say which check failed; a fix that raises the risk asks again, and so
-does every later one.
+Append to `log.md`: `- <ISO> watch: pushed <sha> with push-fix (low risk, fixes <check or thread>)`.
 
 ## Merged or closed
 
