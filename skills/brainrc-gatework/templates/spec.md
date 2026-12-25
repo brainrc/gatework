@@ -18,6 +18,15 @@ Each criterion must be testable. Verify maps every one to evidence.
 - **AC1**: Given <context>, when <action>, then <observable result>.
 - **AC2**: ...
 
+## Success measures
+<!-- How we'll know it worked once released (references/measure.md). `None.` when the ticket
+states no outcome (refactor, tests, docs). Baseline `unknown` unless the ticket or a source read
+at the Spec stage gives it. -->
+
+| Measure | Baseline | Target | Source | Check |
+|---|---|---|---|---|
+| <metric> | <value (source, date) or unknown> | <comparison with unit, e.g. < 1 s> | dashboard / query / log search / manual: <what to read> | <N days after deploy> |
+
 ## Constraints
 <Compatibility, performance, security, and dependency limits. "None known" is fine.>
 

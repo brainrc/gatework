@@ -74,6 +74,12 @@ For each member in the batch (default size 3):
 3. Write the drafts. Every PR body links the parent ticket and its sibling PRs: reviewers
    approve visibly identical siblings faster.
 
+**Concurrent members.** With subagents (subagent mode), the members of a batch run at the same time,
+each a normal run in its own worktree (`run_worktree.py open`, from the default branch), as far as
+the run budget allows: the campaign's `budget` covers them together (`guardrails.md` § Budgets).
+Only the engine writes `campaign.json`, after each member's handoff. In inline or fallback mode they
+run one after another.
+
 **Batch Deliver gate ⛔:** one gate for the batch, listing every outward action for every
 member verbatim. After approval, deliver each member through its connector. One PR per member.
 
@@ -110,6 +116,7 @@ parameter table. `campaign.json` is saved after ordering, before the gate.
 
 ```json
 { "ref": "<ref as given>", "shape": "ordered", "dependency_source": "<source>", "started_at": "<ISO>",
+  "budget": { "minutes": 600 },
   "delivery": "sequential",
   "members": [ { "ref": "<ref>", "order": 1, "depends_on": [], "status": "delivered",
                  "slug": "<slug>", "branch": "<slug>",
@@ -139,7 +146,9 @@ which lists the offending links. The gate states the shape, the order, and the s
 **Build.** Each child is a normal run: own `specs/<slug>/`, its own Spec and Plan gates
 presented (the Campaign gate does not stand in for them), implement, verify. Child N's branch
 starts from child N-1's branch (child 1 from the default branch). Each child gets its own
-worktree via `run_worktree.py open` with that `--base`.
+worktree via `run_worktree.py open` with that `--base`. Each child builds on the one before,
+so ordered children run one after another; independent tickets run at the same time in the playbook
+shape (§ 4).
 Writes to `specs/campaign-<slug>/` happen in the worktree of the child branch in progress.
 From the Deliver gate on, they happen in the stack tip's.
 The campaign gate's writes made before child 1 go in child 1's worktree once it is opened.
@@ -158,7 +167,13 @@ predecessor has merged: merge `main` into its branch, re-run its tests, then ope
 (`sequential`; body "N of M, after #X", linking the epic; X is filled in then) or retarget its
 base to `main` (`stacked`; `gh pr edit <n> --base main` or MCP `update_pull_request`). GitHub
 retargets only when the old base branch is deleted, so never rely on it. If an earlier PR changed
-in review, merge that change into the later branches and re-run their tests first.
+in review, merge that change into the later branches and re-run their tests first. When a merge of
+`main` stops on conflicts, run `run_records.py resolve <worktree> --slug <child slug>` (with `--specs-dir <dir>` when the project keeps run folders outside `specs/`, as its instructions say): run records
+settle on their own (another run's folder takes main's copy, the child's own and the campaign
+folder keep the branch's); exit 1 names a conflict in code or living specs, which is a stop. Then
+push the merge, never forced: the stack Deliver gate lists "after each merge, merge `main` into the
+next child's branch and push it". Every stacked PR body also states the whole merge order
+(`Merge order: #A → #B → #C`).
 
 **Failure.** A child that fails or is blocked pauses every later child; earlier ones are
 unaffected. The Stops above still apply.

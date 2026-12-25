@@ -114,7 +114,8 @@ class PackCase(unittest.TestCase):
 
     def packs_toml(self, text: str) -> None:
         """Core's packs.toml; `{pack}` is this pack's copy."""
-        (self.core / "packs.toml").write_text(text.replace("{pack}", str(self.pack)))
+        # forward slashes: a Windows path's backslashes would read as TOML escapes
+        (self.core / "packs.toml").write_text(text.replace("{pack}", self.pack.as_posix()))
 
     def local_packs(self, text: str) -> None:
         (self.core / "packs.local.toml").write_text(text)
@@ -123,7 +124,7 @@ class PackCase(unittest.TestCase):
         """Enable a pack `acme` that extends Gatework, beside this one. Tests validate it as an
         enabled pack rather than with `validate --pack`, which needs Gatework to be a default pack."""
         pack = make_pack(self.pack.parent / "acme", pack_toml)
-        self.local_packs(f'[acme]\npath = "{pack}"\n')
+        self.local_packs(f'[acme]\npath = "{pack.as_posix()}"\n')
         return pack
 
     def validate(self) -> tuple[int, str]:

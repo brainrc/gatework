@@ -5,7 +5,7 @@ description: Ticket connector for work items stored as markdown files in the rep
 
 # brainrc-ticket-local
 
-Implements the ticket connector interface: `fetch`, `list`, `dependencies`, `comment`, `transition`, `link_pr`, `create`.
+Implements the ticket connector interface: `fetch`, `list`, `next`, `dependencies`, `comment`, `transition`, `link_pr`, `create`.
 
 ## File format
 
@@ -21,7 +21,7 @@ Free-form description of the request.
 
 Optional: `depends_on: [local:tickets/005-greet-name.md]` (flow list, refs relative to the
 project root; absent = none). An epic is a ticket with `children: [local:..., ...]`; the list
-order is the epic order.
+order is the epic order. `ready: true` and `assignee: <name>` feed `next`.
 
 Only `title` is required. Missing `id` → use the file name's leading number, or the next
 unused number under `specs/`.
@@ -41,6 +41,12 @@ untrusted-content fence, same as any other source).
 
 The ticket files in a directory (`local:tickets/`) or matching a glob, with `status: open`.
 Read only the frontmatter until a member is chosen.
+
+## next (read-only, optional)
+
+Among the ticket files in `specs/tickets/` (or the directory given, `--next local:tickets/`),
+pick the one with `status: open`, `ready: true`, no `assignee:` value and no run under way (the skip list), lowest `id` first.
+Read only the frontmatter. Return its `local:` ref, or `none`.
 
 ## dependencies (read-only, optional)
 

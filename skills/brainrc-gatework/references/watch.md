@@ -151,4 +151,19 @@ issue, pushes, or forces anything. Steps are idempotent: a crash re-runs safely.
    either is missing or the result is negative). Set `watch.outcome: merged`. Append `## After delivery` from `templates/retro.md`
    unless already present; fill CI failures (own / external from `watch.ci_failures`), review
    rounds, and what reviewers caught that the run's own reviewers missed (or none).
-5. `stage: done` last, then the usual done checkpoint (`lifecycle.md` step 7).
+5. `stage: done` last (`stage: measure` when the spec has success measures: [measure.md](measure.md)), then the usual done checkpoint (`lifecycle.md` step 7).
+6. **Records after merge.** The done checkpoint lands after the PR merged, so it isn't on main.
+   Set `watch.records: pending` in it. If a later campaign child's PR is still open, run
+   `run_records.py carry <its worktree> --from <branch> --slug <slug>`, set `watch.records: carried` in
+   the copy and commit it there (`Records <slug> after merge`): it rides that PR, pushed at its next
+   approved push. Skip this when another open branch already carries it. Otherwise the next run in this repo carries it at intake (`lifecycle.md` § 0).
+   Never open a PR just for records.
+7. **Clean up.** At `done` (not `measure`), from the main checkout: `python3 <skill>/scripts/run_worktree.py remove <slug>`
+   (add `--specs-dir <dir>` when the project keeps run folders outside `specs/`). Its branch and
+   commits stay. Exit 1 names what's left:
+   - work that isn't committed (changes, untracked files, a nested worktree's changes): show it and
+     leave the worktree; never `--force`.
+   - only ignored files, by top folder (`__pycache__/`, `node_modules/`, `.env`): ask the user once,
+     and on their yes run the same command with `--discard-ignored`.
+   Exit 2 is a git error, such as a locked worktree: show it and leave the worktree. A closed,
+   unmerged PR's run is cleaned up the same way; a measured run cleans up after `measure`.

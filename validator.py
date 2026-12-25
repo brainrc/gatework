@@ -12,14 +12,15 @@ from brainrc.sources import markdown_files, skills
 
 NAMESPACE = "gatework"
 EXTENSION_KEYS = frozenset({"domains", "intake_context", "ticket", "deliver_checks", "reviewers", "mode",
-                            "forbid_writing_subagents", "unavailable_gates"})
+                            "forbid_writing_subagents", "unavailable_gates", "budget"})
 MODES = ("auto", "inline", "subagent")  # references/efficiency.md, Execution mode
 GATE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")  # an unavailable gate's name: one shell word
 # Words unavailable_gates.py reads as a pass claim, so never a gate's name.
 PASS_WORDS = frozenset({"pass", "passes", "passed", "passing", "ok", "green", "succeeded", "success",
                         "successful", "done", "clean", "verified"})
 # The only keys Gatework reads from this machine's table (brainrc.local.toml, through core 0.8.30+).
-MACHINE_KEYS = frozenset({"mode", "forbid_writing_subagents"})
+MACHINE_KEYS = frozenset({"mode", "forbid_writing_subagents", "budget"})
+BUDGET_LIMITS = ("tokens", "usd", "minutes")  # references/guardrails.md § Budgets, scripts/run_budget.py
 # The skills in SKILL.md's Domains table: the domains a run can have besides a pack's own domains rows.
 DOMAIN_SKILLS = frozenset({"brainrc-ci-pipelines", "brainrc-observability", "brainrc-scripting"})
 # top-level [extensions] keys, before the split: the keys from then, never a newer one
@@ -84,6 +85,7 @@ def check_extensions(ext: dict, where: str, skill_names: set[str], agent_names: 
         errors.append(f"{where}: mode must be one of {', '.join(MODES)}")
     if not isinstance(ext.get("forbid_writing_subagents", False), bool):
         errors.append(f"{where}: forbid_writing_subagents must be true or false")
+    errors += _budget_errors(ext.get("budget"), where)
     gates = ext.get("unavailable_gates", [])
     if not isinstance(gates, list) or not all(isinstance(g, str) and GATE.match(g) for g in gates):
         errors.append(f"{where}: unavailable_gates must be a list of check names such as \"iac-scan\" "
@@ -92,6 +94,19 @@ def check_extensions(ext: dict, where: str, skill_names: set[str], agent_names: 
         errors += [f"{where}: unavailable_gates can't name `{g}`: unavailable_gates.py reads that word as "
                    "a pass" for g in gates if g.lower() in PASS_WORDS]
     return errors
+
+
+def _budget_errors(budget, where: str) -> list[str]:
+    """`budget = { tokens = N, usd = X, minutes = N }`: default run limits (#20)."""
+    if budget is None:
+        return []
+    usage = f"{where}: budget must be a table of tokens, usd and minutes, each a finite number more than 0"
+    if not isinstance(budget, dict) or not budget or set(budget) - set(BUDGET_LIMITS):
+        return [usage]
+    numbers = (int, float)
+    if not all(isinstance(v, numbers) and not isinstance(v, bool) and 0 < v < float("inf") for v in budget.values()):
+        return [usage]
+    return []
 
 
 def _reviewer_errors(reviewers, where: str, skill_names: set[str], agent_names: set[str]) -> list[str]:
@@ -361,6 +376,16 @@ def render_extensions(tables: list[tuple[str, dict]]) -> str:
         forbid = {True: "forbidden", False: "allowed"}
         out += [f"| {p} | {e.get('mode', '—')} | {forbid.get(e.get('forbid_writing_subagents'), '—')} |"
                 for p, e in modes]
+
+    budgets = [(p, e["budget"]) for p, e in ext.items() if isinstance(e.get("budget"), dict)]
+    if budgets:
+        limits = {k: min(b[k] for _, b in budgets if k in b) for k in BUDGET_LIMITS
+                  if any(k in b for _, b in budgets)}
+        out += ["", "## Budget", "",
+                "Packs' default run budget (references/guardrails.md, Budgets): the smallest of each limit.",
+                "A `--budget` flag, then this machine's `budget`, below, win over it.", "",
+                "| Limit | Default | Packs |", "|---|---|---|"]
+        out += [f"| {k} | {v:g} | {', '.join(p for p, b in budgets if k in b)} |" for k, v in limits.items()]
 
     checks = [(p, c) for p, e in ext.items() for c in e.get("deliver_checks", [])]
     if checks:
