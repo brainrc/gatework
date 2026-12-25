@@ -87,9 +87,10 @@ class GradeAndPushFixTest(unittest.TestCase):
 
     def repo(self) -> None:
         """A remote with main and a pushed PR branch feat that changes app.py."""
-        remote = self.tmp / "remote.git"
+        root = Path(tempfile.mkdtemp(dir=self.tmp))  # a fresh one per subtest: Windows can't delete git's read-only objects
+        remote = root / "remote.git"
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
-        self.work = self.tmp / "work"
+        self.work = root / "work"
         subprocess.run(["git", "clone", "-q", str(remote), str(self.work)], check=True, capture_output=True)
         self.git("checkout", "-q", "-b", "main")
         (self.work / "README.md").write_text("x\n")
@@ -152,8 +153,6 @@ class GradeAndPushFixTest(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertIn(name, why)
                 self.assertEqual(self.git("rev-parse", "origin/feat"), before)
-                shutil.rmtree(self.tmp / "remote.git")
-                shutil.rmtree(self.work)
 
     def test_each_refusal_pushes_nothing(self):
         cases = [("grades medium", "medium", 1, "app.py"), ("grades unknown", "low", 0, "app.py"),
@@ -172,8 +171,6 @@ class GradeAndPushFixTest(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertIn(name, why)
                 self.assertEqual(self.git("rev-parse", "origin/feat"), before, why)
-                shutil.rmtree(self.tmp / "remote.git")
-                shutil.rmtree(self.work)
 
     def test_nothing_unpushed_pushes_nothing(self):
         self.repo()
