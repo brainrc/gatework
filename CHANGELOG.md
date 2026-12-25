@@ -5,6 +5,13 @@ Gatework follows semver. While it is `0.x`, a change that breaks how packs exten
 docs bump PATCH. Each version pins the brainrc core versions it works with in `pack.toml`
 (`requires_core`).
 
+## 0.11.0 (2026-12-25)
+
+- Runs grade their risk with `run_gates.py grade` (`brainrc risk`) and take their gates from size and risk (`run_gates.py mask`): a high-risk change goes through Spec, Plan and Deliver at any size, a low-risk standard run skips the Plan gate unless a sizing floor applies, an empty change is never low, and the diff is graded again before review and at Deliver, which stops an `auto` run when the risk is high or rose (brainrc #420).
+- On a low-risk run, a fix push still waits for its Push gate, and `run_gates.py check-fix` checks it first: it passes only HEAD as the gate shows it, on the run's own branch against the PR's base, while the diff still grades low, every unpushed file is already in the PR and none is a dependency file, and it prints the `git push` for the engine to run, so the guard sees it. Pushing without the gate waits on brainrc #490 (part of brainrc #421).
+- A reviewer's dispatch carries proof only (the diff, the verification output, the spec and its plan entry), never the implementer's account, and every finding comes back in one handoff; a high-risk run gets a second, independent code review, in a subagent or a new session at any size (brainrc #434).
+- New skill `brainrc-blast-radius`: before a high-risk run's Deliver gate, it lists what depends on the changed code (callers, configs, harnesses, docs) and how each was checked, and the gate shows the summary and every unchecked row. Adapted from Cursor's pstack (MIT) (brainrc #435).
+
 ## 0.10.0 (2026-12-25)
 
 - Connectors can implement an optional read-only `next`: the highest-ranked unassigned ready ticket (sprint or milestone first, then the ready backlog). GitHub, Jira and local implement it, and `/brainrc-work --next [github|jira|local:<dir>]` runs the ticket it returns; a connector without it says so and stops (#19).
