@@ -187,7 +187,7 @@ class GradeAndPushFixTest(unittest.TestCase):
         graded = self.git("rev-parse", "HEAD").strip()
         self.stub.write_text(self.stub.read_text().replace(
             "print(", "import subprocess, pathlib\npathlib.Path('app.py').write_text('a = 6\\n')\n"
-            "subprocess.run(['git', 'commit', '-qam', 'late'], check=True)\nprint(", 1))
+            "subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'late'], check=True)\nprint(", 1))
         ok, why = self.push_fix()
         self.assertTrue(ok, why)
         self.assertNotEqual(self.git("rev-parse", "HEAD").strip(), graded)
