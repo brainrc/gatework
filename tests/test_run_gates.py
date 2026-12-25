@@ -1,12 +1,19 @@
 """run_gates.py: a run's stages and gates from its size and `brainrc risk` (brainrc #420)."""
+import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "skills/brainrc-gatework/scripts/run_gates.py"
+_spec = importlib.util.spec_from_file_location("run_gates", SCRIPT)
+run_gates = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(run_gates)
 
 
 def mask(*args: str) -> dict:
@@ -54,6 +61,102 @@ class RunGatesTest(unittest.TestCase):
                 done = subprocess.run([sys.executable, str(SCRIPT), "mask", *args], capture_output=True,
                                       text=True, check=False)
                 self.assertEqual(done.returncode, 2)
+
+
+class GradeAndPushFixTest(unittest.TestCase):
+    """grade never calls an empty change low, and push-fix pushes only a low, in-scope fix (#35 review)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.stub = self.tmp / "fake_brainrc.py"
+        self.stub.write_text("import os, sys\nprint(os.environ['FAKE_RISK'])\nsys.exit(int(os.environ.get('FAKE_RC', '0')))\n")
+        self.brainrc = (sys.executable, str(self.stub))
+
+    def risk(self, level: str, files: int = 1, rc: int = 0) -> None:
+        os.environ["FAKE_RISK"] = json.dumps({"level": level, "reasons": [], "size": {"files": files}})
+        os.environ["FAKE_RC"] = str(rc)
+        self.addCleanup(os.environ.pop, "FAKE_RISK", None)
+        self.addCleanup(os.environ.pop, "FAKE_RC", None)
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        return subprocess.run(["git", *args], cwd=cwd or self.work, env=env, check=True, capture_output=True,
+                              text=True).stdout
+
+    def repo(self) -> None:
+        """A remote with main and a pushed PR branch feat that changes app.py."""
+        remote = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+        self.work = self.tmp / "work"
+        subprocess.run(["git", "clone", "-q", str(remote), str(self.work)], check=True, capture_output=True)
+        self.git("checkout", "-q", "-b", "main")
+        (self.work / "README.md").write_text("x\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "-b", "feat")
+        (self.work / "app.py").write_text("a = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "feat")
+        self.git("push", "-q", "origin", "feat")
+
+    def commit(self, name: str, text: str) -> None:
+        (self.work / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", f"fix {name}")
+
+    def push_fix(self) -> tuple[bool, str]:
+        return run_gates.push_fix("feat", "origin/main", cwd=str(self.work), brainrc=self.brainrc)
+
+    def test_nothing_to_grade_or_no_files_is_unknown(self):
+        self.assertEqual(run_gates.grade([])["level"], "unknown")
+        self.risk("low", files=0)
+        self.assertEqual(run_gates.grade([], base="main", brainrc=self.brainrc)["level"], "unknown")
+        self.risk("low", rc=1)
+        self.assertEqual(run_gates.grade(["a.py"], brainrc=self.brainrc)["level"], "unknown")
+        self.assertEqual(run_gates.grade(["a.py"], brainrc=("no-such-brainrc-command",))["level"], "unknown")
+        self.risk("high", files=2)
+        self.assertEqual(run_gates.grade([], base="main", brainrc=self.brainrc)["level"], "high")
+
+    def test_a_low_in_scope_fix_pushes(self):
+        self.repo()
+        self.risk("low")
+        self.commit("app.py", "a = 2\n")
+        ok, why = self.push_fix()
+        self.assertTrue(ok, why)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/feat"))
+
+    def test_each_refusal_pushes_nothing(self):
+        cases = [("grades medium", "medium", 1, "app.py"), ("grades unknown", "low", 0, "app.py"),
+                 ("files the PR doesn't change", "low", 1, "other.py"),
+                 ("a dependency file", "low", 1, "requirements.txt")]
+        for name, level, files, path in cases:
+            with self.subTest(name):
+                self.repo()
+                if path == "requirements.txt":  # the PR already changes it, so only the manifest rule refuses
+                    self.commit(path, "x==1\n")
+                    self.git("push", "-q", "origin", "feat")
+                self.risk(level, files=files)
+                self.commit(path, "changed\n")
+                before = self.git("rev-parse", "origin/feat")
+                ok, why = self.push_fix()
+                self.assertFalse(ok)
+                self.assertIn(name, why)
+                self.assertEqual(self.git("rev-parse", "origin/feat"), before, why)
+                shutil.rmtree(self.tmp / "remote.git")
+                shutil.rmtree(self.work)
+
+    def test_nothing_unpushed_pushes_nothing(self):
+        self.repo()
+        self.risk("low")
+        self.assertEqual(self.push_fix(), (False, "nothing to push"))
+
+    def test_a_sizing_floor_keeps_the_plan_gate(self):
+        self.assertIn("plan", run_gates.mask("standard", "low", floor=True)["gates"])
+        self.assertEqual(run_gates.higher("unknown", "low"), "low")
+        self.assertEqual(run_gates.higher("high", "low"), "high")
 
 
 if __name__ == "__main__":

@@ -237,12 +237,20 @@ class TriggerCasesTest(unittest.TestCase):
         # brainrc #421: the exception to the Push gate re-grades the diff and logs each push.
         watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
         fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
-        self.assertIn("brainrc risk --json --base <base> --head HEAD", fixes)
-        self.assertIn("still says `low`", fixes)
+        # Gatework #35 review: the gate approves a command that checks, never the raw push.
+        self.assertIn("run_gates.py push-fix <branch> --base <base>", fixes)
+        self.assertIn("never the worktree's copy", fixes)
+        self.assertIn("a raw `git push` is not\napproved", fixes)
         self.assertIn("without a Push gate (low risk", fixes)
         self.assertIn("Replies to threads still wait for a Push gate", fixes)
-        self.assertIn("raises the risk class asks again", fixes)
-        self.assertIn("§ Low-risk fixes", body("brainrc-gatework"))
+        self.assertIn("raises the risk asks again", fixes)
+        skill = body("brainrc-gatework")
+        self.assertIn("§ Low-risk fixes", skill)
+        self.assertIn("never the raw push", skill)
+        sizing = (SKILLS / "brainrc-gatework/references/sizing.md").read_text()
+        self.assertIn("an empty change is never\nlow", sizing)
+        self.assertIn("`--floor`", sizing)
+        self.assertIn("from `unknown` to\n`high` counts as rising", sizing)
 
     def test_a_review_sees_proof_only_and_high_risk_gets_two(self):
         # brainrc #434: no implementer narrative in a reviewer's dispatch; two reviews on high risk.
@@ -253,7 +261,11 @@ class TriggerCasesTest(unittest.TestCase):
         reviewer = (AGENTS / "brainrc-code-reviewer.md").read_text()
         self.assertIn("don't\nread `log.md`", reviewer)
         skill = body("brainrc-gatework")
-        self.assertIn("add a second,\nindependent `brainrc-code-reviewer`", skill)
+        self.assertIn("add a second, independent `brainrc-code-reviewer`", skill)
+        # Gatework #35 review: graded on the diff, and never in the engine's own context.
+        self.assertIn("First grade the diff", skill)
+        self.assertIn("never in the engine's own context", skill)
+        self.assertIn("a Deliver gate whose risk is high or rose", skill)
 
     def test_a_high_risk_deliver_lists_its_blast_radius(self):
         # brainrc #435

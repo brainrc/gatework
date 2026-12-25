@@ -24,20 +24,27 @@ schema migrations.
 ## Risk
 
 Size says how much work; risk says how much a mistake would cost. After sizing, grade the paths
-the ticket and spec point to with `brainrc risk --json <path> ...` (brainrc core; it reads the same
-table of path classes as CODEOWNERS) and record its `level` and `reasons` in `state.risk`. With no
-`brainrc risk`, or when it fails, the risk is `unknown`. State it with the size:
-`Size: small, risk high (overrides/claude/hooks: guard code).`
+the ticket and spec point to with `python3 <skill>/scripts/run_gates.py grade <path> ...` (it runs
+`brainrc risk --json`, brainrc core, which reads the same table of path classes as CODEOWNERS) and
+record its `level` and `reasons` in `state.risk`. No paths to grade, a diff of no files, no
+`brainrc risk`, a failed one or a `run_gates.py` exit 2 all mean `unknown`: an empty change is never
+low. State it with the size: `Size: small, risk high (overrides/claude/hooks: guard code).`
 
-Then take the stages and gates from `python3 <skill>/scripts/run_gates.py mask <size> --risk <level>`:
+Then take the stages and gates from `python3 <skill>/scripts/run_gates.py mask <size> --risk <level>`,
+adding `--floor` when a sizing floor above applies (security, IAM, network exposure, prod config,
+migrations), which keeps a low grade at medium so the Plan gate stays:
 
 - **high:** every gate (Spec, Plan, Deliver) at any size up to standard, so a one-line hook change
   is specced and planned.
 - **low:** a standard run skips the Plan gate; the plan is still written and logged.
 - **medium** or **unknown:** the table below as it stands. A large run stops after Spec whatever the risk.
 
-At the Deliver gate, grade the real diff (`brainrc risk --json --base <base> --head HEAD`). When it is
-higher than at intake, the gate says so first (`Risk rose: low → high (…)`), and an `auto` run stops there.
+Grade the real diff again (`run_gates.py grade --base <base>`) before batched review and as the
+first step of Deliver, and use the higher of that grade and the one in `state.risk` for the second
+review, blast radius and the gate's extra pushes; record it in `state.risk` (`source: diff`). When it
+is higher than before, the gate says so first (`Risk rose: low → high (…)`); from `unknown` to
+`high` counts as rising. An `auto` run stops at the Deliver gate when the risk rose or when it is
+high, whether it started high or rose.
 
 ## Stage mask
 

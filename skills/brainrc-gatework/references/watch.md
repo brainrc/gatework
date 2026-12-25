@@ -125,18 +125,23 @@ op `reply_thread` (GitHub: `gh api graphql` `addPullRequestReviewThreadReply`) w
 
 ## Low-risk fixes
 
-On a run whose `state.risk.level` is `low`, a fix commit for a red check this change caused, or
-for a review thread classed `fix`, may push without a Push gate when all of these hold:
+On a run whose Deliver grade (`state.risk.level`, `source: diff`) is `low`, a fix commit for a red
+check this change caused, or for a review thread classed `fix`, may push without a Push gate, by
+running the command the Deliver gate approved, from the installed skill, never the worktree's copy:
 
-1. `brainrc risk --json --base <base> --head HEAD` in the worktree still says `low`.
-2. The fix touches only files the PR already changes, and adds no dependency.
-3. One of the extra pushes the Deliver gate approved is unused and under 24 hours old (the guard
-   checks this; if it asks, the exception has run out).
+`python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base>`
 
-Push the commit, never force, and append to `log.md`:
+It checks for itself that the diff still grades `low` with at least one file, that every unpushed
+commit touches only files the PR already changes, and that none of them is a dependency manifest or
+lockfile, then pushes (never forced). Exit 3 means it pushed nothing and says which check failed.
+The guard lets each of the three approved runs through once, for 24 hours; a raw `git push` is not
+approved and asks as usual.
+
+On success, append to `log.md`:
 `- <ISO> watch: pushed <sha> without a Push gate (low risk, fixes <check or thread>)`.
-Replies to threads still wait for a Push gate. When any condition fails, present the Push gate as
-usual and say which one; a fix that raises the risk class asks again, and so does every later one.
+Replies to threads still wait for a Push gate. When `push-fix` refuses, or the guard asks, present
+the Push gate as usual and say which check failed; a fix that raises the risk asks again, and so
+does every later one.
 
 ## Merged or closed
 
