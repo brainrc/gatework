@@ -105,7 +105,7 @@ Source: <gh:42 | local:path> · <url if any> · fetched <ISO timestamp>
 | `mode` | `inline` `subagent` `fallback` (see efficiency.md) |
 | `stage` | `intake` `spec` `plan` `implement` `verify` `document` `deliver` `watch` `measure` `done` |
 | `gates.*` | `pending` `approved` `skipped` (`gates.ticket`: planning mode only, references/planning.md); `gates.outcome`: the measure stage's Outcome gate ([measure.md](measure.md)); `gates.push` (after deliver): `pending` per push, `approved`, `changes-requested`, `skipped` (PR merged/closed before a push); `gates.push_sha` = head sha shown at the gate, the only sha pushed; `gates.push_replies` = `[{key, draft_sha}]` sha256 of each reply draft shown |
-| `watch` | absent before `watch`. `checked_at` last check (UTC), `head_sha` PR head last seen, `ci_failures[]` of `{check, sha, cause: own\|external, task}` (`task` = fix task id, `null` for external). See [watch.md](watch.md) |
+| `watch` | absent before `watch`. `checked_at` last check (UTC), `head_sha` PR head last seen, `ci_failures[]` of `{check, sha, cause: own\|external, task}` (`task` = fix task id, `null` for external), `low_risk_pushes` (written only by `run_gates.py push-fix`). See [watch.md](watch.md) |
 | `watch.review_rounds` | passes that acted on new review threads; max 3 |
 | `watch.threads` | `{total, fixed, replied, flagged}` counts; only grow; `fixed` at push, `replied` at post |
 | `watch.thread_log[]` | `{key, kind: ask\|question\|design\|none, task, flagged}` per handled thread. `key` = thread `id`, else first 16 hex of sha256(author + "\n" + body). Never store raw thread text in state.json |

@@ -4,7 +4,7 @@
 Usage:
   run_gates.py grade [--base <base> [--head HEAD]] [<path> ...]
   run_gates.py mask <trivial|small|standard|large> [--risk low|medium|high|unknown] [--floor]
-  run_gates.py push-fix <branch> --base <base> [--remote origin]
+  run_gates.py push-fix <branch> --base <base> --state <state.json> [--remote origin]
 
 grade runs `brainrc risk --json` and prints {level, reasons, files}. Nothing to grade (no paths and
 no --base), a diff of no files, no `brainrc risk`, or a failed one is `unknown`: an empty change is
@@ -20,8 +20,10 @@ after its Spec gate whatever the risk.
 push-fix is the one command the Deliver gate approves for in-scope fixes on a low-risk run
 (`watch.md` § Low-risk fixes). It pushes the branch only when the diff against <base> still grades
 low with at least one file, every unpushed commit touches only files the PR already changes, and
-none of them is a dependency manifest or lockfile; otherwise it says why, pushes nothing and
-exits 3. It never forces.
+none of them is a dependency manifest or lockfile, and the run's Deliver gate was approved under 24
+hours ago with fewer than three of these pushes used (`watch.low_risk_pushes` in state.json, which
+it counts); otherwise it says why, pushes nothing and exits 3. It never forces. The guard can't see
+the push it makes, so these checks, not the guard, are what hold it to the gate's word.
 
 Exit 2 on a bad argument: treat the risk as `unknown`. Stdlib only.
 """
@@ -32,6 +34,8 @@ import fnmatch
 import json
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 ALL = ["intake", "spec", "plan", "implement", "verify", "document", "deliver", "done"]
 STAGES = {
@@ -84,9 +88,37 @@ def _git(cwd: str | None, *args: str) -> list[str]:
     return [line for line in done.stdout.splitlines() if line]
 
 
-def push_fix(branch: str, base: str, remote: str = "origin", cwd: str | None = None,
-             brainrc: tuple[str, ...] = ("brainrc",)) -> tuple[bool, str]:
+EXTRA_PUSHES = 3
+EXTRA_HOURS = 24
+
+
+def _budget(state: dict, now: datetime) -> str | None:
+    """Why the Deliver gate's extra pushes can't be used now, or None when one is left."""
+    if (state.get("gates") or {}).get("deliver") != "approved":
+        return "the Deliver gate isn't approved"
+    at = (((state.get("metrics") or {}).get("gates") or {}).get("deliver") or {}).get("approved_at")
+    try:
+        approved = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return "the Deliver gate has no approved_at"
+    if approved.tzinfo is None:
+        approved = approved.replace(tzinfo=timezone.utc)
+    if now - approved > timedelta(hours=EXTRA_HOURS):
+        return f"the Deliver gate was approved over {EXTRA_HOURS} hours ago"
+    if int((state.get("watch") or {}).get("low_risk_pushes", 0)) >= EXTRA_PUSHES:
+        return f"all {EXTRA_PUSHES} extra pushes are used"
+    return None
+
+
+def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cwd: str | None = None,
+             brainrc: tuple[str, ...] = ("brainrc",), now: datetime | None = None) -> tuple[bool, str]:
     """Push HEAD to remote/branch when the fix is still low risk and inside the PR; else (False, why)."""
+    try:
+        state = json.loads(Path(state_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return False, f"can't read {state_path}: {e}"
+    if why := _budget(state, now or datetime.now(timezone.utc)):
+        return False, why
     verdict = grade([], base=base, cwd=cwd, brainrc=brainrc)
     if verdict["level"] != "low":
         return False, f"the diff grades {verdict['level']}" + (f" ({verdict['why']})" if "why" in verdict else "")
@@ -106,7 +138,9 @@ def push_fix(branch: str, base: str, remote: str = "origin", cwd: str | None = N
     done = subprocess.run(["git", "push", remote, f"HEAD:{branch}"], capture_output=True, text=True, cwd=cwd)
     if done.returncode:
         return False, f"git push failed: {done.stderr.strip()}"
-    return True, f"pushed {len(unpushed)} file(s) to {remote}/{branch}"
+    state.setdefault("watch", {})["low_risk_pushes"] = int(state["watch"].get("low_risk_pushes", 0)) + 1
+    Path(state_path).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    return True, f"pushed {len(unpushed)} file(s) to {remote}/{branch} ({state['watch']['low_risk_pushes']} of {EXTRA_PUSHES})"
 
 
 def mask(size: str, risk: str = "unknown", floor: bool = False) -> dict:
@@ -138,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     f = sub.add_parser("push-fix")
     f.add_argument("branch")
     f.add_argument("--base", required=True)
+    f.add_argument("--state", required=True)
     f.add_argument("--remote", default="origin")
     args = ap.parse_args(argv)
     if args.cmd == "grade":
@@ -146,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(grade(args.paths, args.base, args.head)))
         return 0
     if args.cmd == "push-fix":
-        ok, why = push_fix(args.branch, args.base, args.remote)
+        ok, why = push_fix(args.branch, args.base, args.state, args.remote)
         print(f"run_gates push-fix: {why}" + ("" if ok else "; nothing pushed, present the Push gate"))
         return 0 if ok else 3
     print(json.dumps(mask(args.size, args.risk, args.floor)))

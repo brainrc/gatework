@@ -238,9 +238,10 @@ class TriggerCasesTest(unittest.TestCase):
         watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
         fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
         # Gatework #35 review: the gate approves a command that checks, never the raw push.
-        self.assertIn("run_gates.py push-fix <branch> --base <base>", fixes)
+        self.assertIn("run_gates.py push-fix <branch> --base <base> --state <state.json>", fixes)
+        self.assertIn("fewer than three of these\npushes used", fixes)
         self.assertIn("never the worktree's copy", fixes)
-        self.assertIn("a raw `git push` is not\napproved", fixes)
+        self.assertIn("a raw `git push` is not approved", fixes)
         self.assertIn("without a Push gate (low risk", fixes)
         self.assertIn("Replies to threads still wait for a Push gate", fixes)
         self.assertIn("raises the risk asks again", fixes)

@@ -107,8 +107,18 @@ class GradeAndPushFixTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", f"fix {name}")
 
+    def state(self, gate: str = "approved", hours_ago: float = 1, used: int = 0) -> None:
+        at = (run_gates.datetime.now(run_gates.timezone.utc) - run_gates.timedelta(hours=hours_ago)).isoformat()
+        self.state_path = self.tmp / "state.json"
+        self.state_path.write_text(json.dumps({"gates": {"deliver": gate},
+                                               "metrics": {"gates": {"deliver": {"approved_at": at}}},
+                                               "watch": {"low_risk_pushes": used}}))
+
     def push_fix(self) -> tuple[bool, str]:
-        return run_gates.push_fix("feat", "origin/main", cwd=str(self.work), brainrc=self.brainrc)
+        if not hasattr(self, "state_path"):
+            self.state()
+        return run_gates.push_fix("feat", "origin/main", str(self.state_path), cwd=str(self.work),
+                                  brainrc=self.brainrc)
 
     def test_nothing_to_grade_or_no_files_is_unknown(self):
         self.assertEqual(run_gates.grade([])["level"], "unknown")
@@ -127,6 +137,23 @@ class GradeAndPushFixTest(unittest.TestCase):
         ok, why = self.push_fix()
         self.assertTrue(ok, why)
         self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/feat"))
+        self.assertEqual(json.loads(self.state_path.read_text())["watch"]["low_risk_pushes"], 1)
+
+    def test_the_gates_budget_holds_the_extra_pushes(self):
+        for name, kwargs in (("isn't approved", {"gate": "pending"}), ("over 24 hours ago", {"hours_ago": 25}),
+                             ("are used", {"used": 3})):
+            with self.subTest(name):
+                self.repo()
+                self.risk("low")
+                self.state(**kwargs)
+                self.commit("app.py", "a = 3\n")
+                before = self.git("rev-parse", "origin/feat")
+                ok, why = self.push_fix()
+                self.assertFalse(ok)
+                self.assertIn(name, why)
+                self.assertEqual(self.git("rev-parse", "origin/feat"), before)
+                shutil.rmtree(self.tmp / "remote.git")
+                shutil.rmtree(self.work)
 
     def test_each_refusal_pushes_nothing(self):
         cases = [("grades medium", "medium", 1, "app.py"), ("grades unknown", "low", 0, "app.py"),

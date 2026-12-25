@@ -170,7 +170,7 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
      for the user to run. MCP steps (Jira's `link_pr`, comment, transition) still ask. An `auto`
      run skips this, and the guard asks per step as before (brainrc #412's auto half comes later). Never
      write `approvals` yourself. When the step 1 grade is low, also list
-     `python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base>` three times, named in
+     `python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base> --state <state.json>` three times, named in
      the gate as "for in-scope fixes while the run stays low risk" (`watch.md` § Low-risk fixes);
      never the raw push.
    - Push the branch, open the PR from `pr-body.md` using the ticket connector's `link_pr`, post

@@ -129,13 +129,14 @@ On a run whose Deliver grade (`state.risk.level`, `source: diff`) is `low`, a fi
 check this change caused, or for a review thread classed `fix`, may push without a Push gate, by
 running the command the Deliver gate approved, from the installed skill, never the worktree's copy:
 
-`python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base>`
+`python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base> --state <state.json>`
 
 It checks for itself that the diff still grades `low` with at least one file, that every unpushed
-commit touches only files the PR already changes, and that none of them is a dependency manifest or
-lockfile, then pushes (never forced). Exit 3 means it pushed nothing and says which check failed.
-The guard lets each of the three approved runs through once, for 24 hours; a raw `git push` is not
-approved and asks as usual.
+commit touches only files the PR already changes, that none of them is a dependency manifest or
+lockfile, and that the Deliver gate was approved under 24 hours ago with fewer than three of these
+pushes used (it counts them in `watch.low_risk_pushes`), then pushes (never forced). Exit 3 means it
+pushed nothing and says which check failed. The guard can't see the push it makes, so these checks
+are what hold it to the gate; a raw `git push` is not approved and asks as usual.
 
 On success, append to `log.md`:
 `- <ISO> watch: pushed <sha> without a Push gate (low risk, fixes <check or thread>)`.
