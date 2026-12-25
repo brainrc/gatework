@@ -237,10 +237,12 @@ class TriggerCasesTest(unittest.TestCase):
         # brainrc #421: a low-risk fix push re-grades the diff behind its Push gate and logs each push.
         watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
         fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
-        # Gatework #35 review: the Push gate stays, and push-fix checks the fix behind it.
+        # Gatework #35 review: the Push gate stays; check-fix checks the fix, and the engine pushes.
         self.assertIn("still waits for an approved Push\ngate", fixes)
-        self.assertIn("run_gates.py push-fix <branch> --base <base> --state <state.json>", fixes)
-        self.assertIn("never the\nworktree's copy", fixes)
+        self.assertIn("run_gates.py check-fix <branch> --base <base> --state <state.json>", fixes)
+        self.assertIn("It pushes nothing", fixes)
+        self.assertIn("run it\nyourself, so the guard sees the push", fixes)
+        self.assertIn("never the worktree's copy", fixes)
         self.assertIn("brainrc #490", fixes)
         skill = body("brainrc-gatework")
         self.assertIn("§ Low-risk fixes", skill)

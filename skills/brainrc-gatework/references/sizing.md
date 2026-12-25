@@ -41,7 +41,7 @@ migrations), which keeps a low grade at medium so the Plan gate stays:
 
 Grade the real diff again (`run_gates.py grade --base <base>`) before batched review and as the
 first step of Deliver, and use the higher of that grade and the one in `state.risk` for the second
-review, blast radius and `push-fix`'s checks; record it in `state.risk` (`source: diff`). When it
+review, blast radius and `check-fix`; record it in `state.risk` (`source: diff`). When it
 is higher than before, the gate says so first (`Risk rose: low → high (…)`); from `unknown` to
 `high` counts as rising. An `auto` run stops at the Deliver gate when the risk rose or when it is
 high, whether it started high or rose.

@@ -4,7 +4,7 @@
 Usage:
   run_gates.py grade [--base <base> [--head HEAD]] [<path> ...]
   run_gates.py mask <trivial|small|standard|large> [--risk low|medium|high|unknown] [--floor]
-  run_gates.py push-fix <branch> --base <base> --state <state.json> [--remote origin]
+  run_gates.py check-fix <branch> --base <base> --state <state.json> [--remote origin]
 
 grade runs `brainrc risk --json` and prints {level, reasons, files}. Nothing to grade (no paths and
 no --base), a diff of no files, no `brainrc risk`, or a failed one is `unknown`: an empty change is
@@ -17,13 +17,13 @@ gate of a standard run (the plan is still written), unless --floor says a sizing
 (security, IAM, prod config, migrations: `sizing.md`), which keeps it medium. A large run stops
 after its Spec gate whatever the risk.
 
-push-fix is the command a low-risk run's approved Push gate runs for an in-scope fix (`watch.md`
-§ Low-risk fixes). It reads HEAD once and pushes that sha only when <branch> is the run's branch,
-checked out and no base branch, <base> is the PR's base, the sha is the one the Push gate showed
-(`gates.push_sha`), the diff still grades low with at least one file, every unpushed file is one the
-PR already changes, and none is a dependency manifest or lockfile; otherwise it says why, pushes
-nothing and exits 3. It never forces. The guard doesn't see the push it makes, so it runs only
-behind an approved Push gate.
+check-fix checks a low-risk run's fix before its Push gate (`watch.md` § Low-risk fixes). It
+pushes nothing. It reads HEAD once and passes only when <branch> is the run's branch, checked out
+and no base branch, <base> is the PR's base, HEAD is the sha the Push gate shows (`gates.push_sha`,
+which must be set), the diff still grades low with at least one file, every unpushed file is one the
+PR already changes, and none is a dependency manifest or lockfile. On a pass it prints the push for
+the engine to run itself after approval, `git push <remote> <sha>:refs/heads/<branch>`, so the guard
+sees that push as it sees any other; otherwise it says why and exits 3.
 
 Exit 2 on a bad argument: treat the risk as `unknown`. Stdlib only.
 """
@@ -87,12 +87,9 @@ def _git(cwd: str | None, *args: str) -> list[str]:
     return [line for line in done.stdout.splitlines() if line]
 
 
-def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cwd: str | None = None,
-             brainrc: tuple[str, ...] = ("brainrc",)) -> tuple[bool, str]:
-    """Push one fix sha to remote/branch when it is still low risk and inside the PR; else (False, why).
-
-    Run behind an approved Push gate (`watch.md` § Low-risk fixes): the guard doesn't see the push
-    this makes, so the gate, not this command, is the approval."""
+def check_fix(branch: str, base: str, state_path: str, remote: str = "origin", cwd: str | None = None,
+              brainrc: tuple[str, ...] = ("brainrc",)) -> tuple[bool, str]:
+    """(True, the push to run) when HEAD is a low-risk fix inside the PR; else (False, why). Pushes nothing."""
     try:
         state = json.loads(Path(state_path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -111,7 +108,10 @@ def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cw
         return False, f"{branch} is a base branch"
     if base not in {state.get("base"), f"{remote}/{state.get('base')}"}:
         return False, f"--base {base} isn't the PR's base ({state.get('base')})"
-    if (want := (state.get("gates") or {}).get("push_sha")) and want != sha:
+    want = (state.get("gates") or {}).get("push_sha")
+    if not want:
+        return False, "no gates.push_sha: record the sha the Push gate shows first"
+    if want != sha:
         return False, f"HEAD {sha[:12]} isn't the sha the Push gate showed ({str(want)[:12]})"
     verdict = grade([], base=base, head=sha, cwd=cwd, brainrc=brainrc)
     if verdict["level"] != "low":
@@ -129,11 +129,7 @@ def push_fix(branch: str, base: str, state_path: str, remote: str = "origin", cw
         return False, "touches files the PR doesn't change: " + ", ".join(outside)
     if manifests := sorted(f for f in unpushed if any(fnmatch.fnmatch(f.rsplit("/", 1)[-1], m) for m in MANIFESTS)):
         return False, "changes a dependency file: " + ", ".join(manifests)
-    done = subprocess.run(["git", "push", remote, f"{sha}:refs/heads/{branch}"], capture_output=True, text=True,
-                          cwd=cwd)
-    if done.returncode:
-        return False, f"git push failed: {done.stderr.strip()}"
-    return True, f"pushed {sha[:12]} ({len(unpushed)} file(s)) to {remote}/{branch}"
+    return True, f"git push {remote} {sha}:refs/heads/{branch}"
 
 
 def mask(size: str, risk: str = "unknown", floor: bool = False) -> dict:
@@ -162,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("size", choices=list(STAGES))
     m.add_argument("--risk", choices=RISKS, default="unknown")
     m.add_argument("--floor", action="store_true")
-    f = sub.add_parser("push-fix")
+    f = sub.add_parser("check-fix")
     f.add_argument("branch")
     f.add_argument("--base", required=True)
     f.add_argument("--state", required=True)
@@ -173,9 +169,9 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("give paths or --base, not both")
         print(json.dumps(grade(args.paths, args.base, args.head)))
         return 0
-    if args.cmd == "push-fix":
-        ok, why = push_fix(args.branch, args.base, args.state, args.remote)
-        print(f"run_gates push-fix: {why}" + ("" if ok else "; nothing pushed, present the Push gate"))
+    if args.cmd == "check-fix":
+        ok, out = check_fix(args.branch, args.base, args.state, args.remote)
+        print(out if ok else f"run_gates check-fix: {out}")
         return 0 if ok else 3
     print(json.dumps(mask(args.size, args.risk, args.floor)))
     return 0

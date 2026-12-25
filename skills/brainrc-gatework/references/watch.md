@@ -127,20 +127,19 @@ op `reply_thread` (GitHub: `gh api graphql` `addPullRequestReviewThreadReply`) w
 
 On a run whose Deliver grade (`state.risk.level`, `source: diff`) is `low`, a fix commit for a red
 check this change caused, or for a review thread classed `fix`, still waits for an approved Push
-gate. Once it is approved, push it with this command, from the installed skill, never the
-worktree's copy, in place of `git push`:
+gate. Before presenting it, record HEAD in `gates.push_sha` and check the fix with this command,
+from the installed skill, never the worktree's copy:
 
-`python3 <skill>/scripts/run_gates.py push-fix <branch> --base <base> --state <state.json>`
+`python3 <skill>/scripts/run_gates.py check-fix <branch> --base <base> --state <state.json>`
 
-It reads HEAD once and pushes that sha, never forced, only when `<branch>` is the run's branch,
-checked out and no base branch, `<base>` is the PR's base, the sha is the one the gate showed
-(`gates.push_sha`), the diff still grades `low` with at least one file, every unpushed file is one
-the PR already changes, and none is a dependency manifest or lockfile. Exit 3 means it pushed
-nothing and says which check failed: say so, and push the gate's sha with `git push` only if the
-user approves again with that reason shown. The guard doesn't see the push `push-fix` makes, so the
-Push gate is the approval; dropping the gate for these fixes waits on brainrc #490.
-
-Append to `log.md`: `- <ISO> watch: pushed <sha> with push-fix (low risk, fixes <check or thread>)`.
+It pushes nothing. It reads HEAD once and passes (exit 0) only when `<branch>` is the run's branch,
+checked out and no base branch, `<base>` is the PR's base, HEAD is `gates.push_sha` (which must be
+set), the diff still grades `low` with at least one file, every unpushed file is one the PR already
+changes, and none is a dependency manifest or lockfile. On a pass it prints the push,
+`git push <remote> <sha>:refs/heads/<branch>`: show that line in the gate and, once approved, run it
+yourself, so the guard sees the push as it sees any other. Exit 3 says which check failed: show
+that in the gate too, since the fix is then no longer a low-risk one. Pushing without the gate
+waits on brainrc #490.
 
 ## Merged or closed
 

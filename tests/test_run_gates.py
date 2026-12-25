@@ -64,7 +64,7 @@ class RunGatesTest(unittest.TestCase):
 
 
 class GradeAndPushFixTest(unittest.TestCase):
-    """grade never calls an empty change low, and push-fix pushes only a low, in-scope fix (#35 review)."""
+    """grade never calls an empty change low, and check-fix passes only a low, in-scope fix (#35 review)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -109,13 +109,15 @@ class GradeAndPushFixTest(unittest.TestCase):
         self.git("commit", "-q", "-m", f"fix {name}")
 
     def state(self, **extra) -> None:
+        """The run's state, with the Push gate showing HEAD unless extra says otherwise."""
+        head = self.git("rev-parse", "HEAD").strip()
         self.state_path = self.tmp / "state.json"
-        self.state_path.write_text(json.dumps({"branch": "feat", "base": "main", **extra}))
+        self.state_path.write_text(json.dumps({"branch": "feat", "base": "main", "gates": {"push_sha": head},
+                                               **extra}))
 
-    def push_fix(self, branch: str = "feat", base: str = "origin/main") -> tuple[bool, str]:
-        if not hasattr(self, "state_path"):
-            self.state()
-        return run_gates.push_fix(branch, base, str(self.state_path), cwd=str(self.work), brainrc=self.brainrc)
+    def check_fix(self, branch: str = "feat", base: str = "origin/main", state: dict | None = None) -> tuple[bool, str]:
+        self.state(**(state or {}))
+        return run_gates.check_fix(branch, base, str(self.state_path), cwd=str(self.work), brainrc=self.brainrc)
 
     def test_nothing_to_grade_or_no_files_is_unknown(self):
         self.assertEqual(run_gates.grade([])["level"], "unknown")
@@ -127,15 +129,21 @@ class GradeAndPushFixTest(unittest.TestCase):
         self.risk("high", files=2)
         self.assertEqual(run_gates.grade([], base="main", brainrc=self.brainrc)["level"], "high")
 
-    def test_a_low_in_scope_fix_pushes(self):
+    def test_a_low_in_scope_fix_passes_and_prints_its_push(self):
         self.repo()
         self.risk("low")
         self.commit("app.py", "a = 2\n")
-        ok, why = self.push_fix()
-        self.assertTrue(ok, why)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/feat"))
+        before = self.git("rev-parse", "origin/feat")
+        ok, push = self.check_fix()
+        self.assertTrue(ok, push)
+        head = self.git("rev-parse", "HEAD").strip()
+        self.assertEqual(push, f"git push origin {head}:refs/heads/feat")
+        self.assertEqual(self.git("rev-parse", "origin/feat"), before)  # it only checks
+        self.git(*push.split()[1:])
+        self.git("fetch", "-q", "origin")
+        self.assertEqual(self.git("rev-parse", "origin/feat").strip(), head)
 
-    def test_each_refusal_pushes_nothing(self):
+    def test_each_refusal_says_why(self):
         cases = [("grades medium", "medium", 1, "app.py"), ("grades unknown", "low", 0, "app.py"),
                  ("files the PR doesn't change", "low", 1, "other.py"),
                  ("a dependency file", "low", 1, "requirements.txt")]
@@ -148,15 +156,15 @@ class GradeAndPushFixTest(unittest.TestCase):
                 self.risk(level, files=files)
                 self.commit(path, "changed\n")
                 before = self.git("rev-parse", "origin/feat")
-                ok, why = self.push_fix()
+                ok, why = self.check_fix()
                 self.assertFalse(ok)
                 self.assertIn(name, why)
                 self.assertEqual(self.git("rev-parse", "origin/feat"), before, why)
 
-    def test_nothing_unpushed_pushes_nothing(self):
+    def test_nothing_unpushed_fails(self):
         self.repo()
         self.risk("low")
-        self.assertEqual(self.push_fix(), (False, "nothing to push"))
+        self.assertEqual(self.check_fix(), (False, "nothing to push"))
 
     def test_only_the_runs_own_branch_and_base_and_sha(self):
         self.repo()
@@ -166,21 +174,21 @@ class GradeAndPushFixTest(unittest.TestCase):
         for name, kwargs, state in (("isn't this run's branch", {"branch": "main"}, {}),
                                     ("is a base branch", {"branch": "main"}, {"branch": "main"}),
                                     ("isn't the PR's base", {"base": "origin/feat~1"}, {}),
-                                    ("isn't the sha the Push gate showed", {}, {"gates": {"push_sha": "0" * 40}})):
+                                    ("isn't the sha the Push gate showed", {}, {"gates": {"push_sha": "0" * 40}}),
+                                    ("no gates.push_sha", {}, {"gates": {}})):
             with self.subTest(name):
-                self.state(**state)
                 if state.get("branch") == "main":
                     self.git("checkout", "-q", "main")
                 before = {b: self.git("ls-remote", "origin", b) for b in ("main", "feat")}
-                ok, why = self.push_fix(**kwargs)
+                ok, why = self.check_fix(**kwargs, state=state)
                 self.assertFalse(ok)
                 self.assertIn(name, why)
                 self.assertEqual({b: self.git("ls-remote", "origin", b) for b in ("main", "feat")}, before)
                 self.git("checkout", "-q", "feat")
-        self.state(gates={"push_sha": head})
-        self.assertTrue(self.push_fix()[0])
+        self.assertEqual(self.check_fix(state={"gates": {"push_sha": head}}),
+                         (True, f"git push origin {head}:refs/heads/feat"))
 
-    def test_a_commit_made_while_grading_isnt_pushed(self):
+    def test_a_commit_made_while_grading_isnt_in_the_push(self):
         self.repo()
         self.risk("low")
         self.commit("app.py", "a = 5\n")
@@ -188,10 +196,10 @@ class GradeAndPushFixTest(unittest.TestCase):
         self.stub.write_text(self.stub.read_text().replace(
             "print(", "import subprocess, pathlib\npathlib.Path('app.py').write_text('a = 6\\n')\n"
             "subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'late'], check=True)\nprint(", 1))
-        ok, why = self.push_fix()
-        self.assertTrue(ok, why)
+        ok, push = self.check_fix()
+        self.assertTrue(ok, push)
         self.assertNotEqual(self.git("rev-parse", "HEAD").strip(), graded)
-        self.assertEqual(self.git("rev-parse", "origin/feat").strip(), graded)
+        self.assertEqual(push, f"git push origin {graded}:refs/heads/feat")
 
     def test_a_sizing_floor_keeps_the_plan_gate(self):
         self.assertIn("plan", run_gates.mask("standard", "low", floor=True)["gates"])
