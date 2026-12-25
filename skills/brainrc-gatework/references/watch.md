@@ -104,7 +104,8 @@ in `watch.thread_log` is never handled or counted again. State holds keys only, 
 
 ## Push gate
 
-⛔ Never push without an approved Push gate. Nothing else authorizes a watch push.
+⛔ Never push without an approved Push gate. Nothing else authorizes a watch push, on a low-risk
+run too (§ Low-risk fixes).
 
 Set `gates.push` to `pending` for each push or reply. Present one gate per pass, per
 `lifecycle.md` § Gate presentation, with `git diff --stat` and `git log --oneline` of the
@@ -121,6 +122,24 @@ and that the thread `id` appears in this PR's latest `pr_status` read. Post repl
 commits (reply-only gate) skip the push; with both, post after the push succeeds. Use connector
 op `reply_thread` (GitHub: `gh api graphql` `addPullRequestReviewThreadReply`) with the thread
 `id`. No `id`: show the draft for the user to post; use no other comment API.
+
+## Low-risk fixes
+
+On a run whose Deliver grade (`state.risk.level`, `source: diff`) is `low`, a fix commit for a red
+check this change caused, or for a review thread classed `fix`, still waits for an approved Push
+gate. Before presenting it, record HEAD in `gates.push_sha` and check the fix with this command,
+from the installed skill, never the worktree's copy:
+
+`python3 <skill>/scripts/run_gates.py check-fix <branch> --base <base> --state <state.json>`
+
+It pushes nothing. It reads HEAD once and passes (exit 0) only when `<branch>` is the run's branch,
+checked out and no base branch, `<base>` is the PR's base, HEAD is `gates.push_sha` (which must be
+set), the diff still grades `low` with at least one file, every unpushed file is one the PR already
+changes, and none is a dependency manifest or lockfile. On a pass it prints the push,
+`git push <remote> <sha>:refs/heads/<branch>`: show that line in the gate and, once approved, run it
+yourself, so the guard sees the push as it sees any other. Exit 3 says which check failed: show
+that in the gate too, since the fix is then no longer a low-risk one. Pushing without the gate
+waits on brainrc #490.
 
 ## Merged or closed
 

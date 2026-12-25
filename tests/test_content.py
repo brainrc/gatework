@@ -233,6 +233,47 @@ class TriggerCasesTest(unittest.TestCase):
         state = (SKILLS / "brainrc-gatework/references/state.md").read_text()
         self.assertRegex(state, r"\| `approvals` \| Written only by `brainrc gate approve`")
 
+    def test_a_low_risk_fix_pushes_only_while_the_diff_stays_low(self):
+        # brainrc #421: a low-risk fix push re-grades the diff behind its Push gate and logs each push.
+        watch = (SKILLS / "brainrc-gatework/references/watch.md").read_text()
+        fixes = watch[watch.index("## Low-risk fixes"):watch.index("## Merged or closed")]
+        # Gatework #35 review: the Push gate stays; check-fix checks the fix, and the engine pushes.
+        self.assertIn("still waits for an approved Push\ngate", fixes)
+        self.assertIn("run_gates.py check-fix <branch> --base <base> --state <state.json>", fixes)
+        self.assertIn("It pushes nothing", fixes)
+        self.assertIn("run it\nyourself, so the guard sees the push", fixes)
+        self.assertIn("never the worktree's copy", fixes)
+        self.assertIn("brainrc #490", fixes)
+        skill = body("brainrc-gatework")
+        self.assertIn("§ Low-risk fixes", skill)
+        self.assertIn("still waits for its Push gate", skill)
+        sizing = (SKILLS / "brainrc-gatework/references/sizing.md").read_text()
+        self.assertIn("an empty change is never\nlow", sizing)
+        self.assertIn("`--floor`", sizing)
+        self.assertIn("from `unknown` to\n`high` counts as rising", sizing)
+
+    def test_a_review_sees_proof_only_and_high_risk_gets_two(self):
+        # brainrc #434: no implementer narrative in a reviewer's dispatch; two reviews on high risk.
+        handoff = (SKILLS / "brainrc-gatework/references/handoff.md").read_text()
+        proof = handoff[handoff.index("**A reviewer's dispatch is proof only.**"):]
+        proof = proof[:proof.index("\n\n")]
+        self.assertIn("no `log.md`, no other handoff", proof)
+        reviewer = (AGENTS / "brainrc-code-reviewer.md").read_text()
+        self.assertIn("don't\nread `log.md`", reviewer)
+        skill = body("brainrc-gatework")
+        self.assertIn("add a second, independent `brainrc-code-reviewer`", skill)
+        # Gatework #35 review: graded on the diff, and never in the engine's own context.
+        self.assertIn("First grade the diff", skill)
+        self.assertIn("never in the engine's own context", skill)
+        self.assertIn("a Deliver gate whose risk is high or rose", skill)
+
+    def test_a_high_risk_deliver_lists_its_blast_radius(self):
+        # brainrc #435
+        skill = body("brainrc-gatework")
+        deliver = skill[skill.index("## Deliver stage"):skill.index("## Auto mode")]
+        self.assertLess(deliver.index("brainrc-blast-radius"), deliver.index("Present the Deliver gate"))
+        self.assertIn("not checked", body("brainrc-blast-radius"))
+
     def test_every_domain_skill_has_a_positive_and_a_negative_trigger(self):
         cases = tomllib.loads((ROOT / "evals/triggers.toml").read_text())["case"]
         skills = domain_skills()
