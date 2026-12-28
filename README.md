@@ -25,6 +25,9 @@ at your clone:
 path = "~/src/gatework"
 ```
 
+On Grok Bot, `brainrc apply` links Gatework skills into `~/agent-data/workflows`. Guard hooks
+are unsupported there.
+
 As a plugin, without brainrc's rules and guard hooks:
 
 ```text
@@ -32,9 +35,10 @@ As a plugin, without brainrc's rules and guard hooks:
 /plugin install gatework@gatework
 ```
 
-Codex reads the same `.claude-plugin/` manifest, Cursor reads `.cursor-plugin/`, and Antigravity
-CLI installs it with `agy plugin install https://github.com/brainrc/gatework`. In Claude Code the
-roles are named `gatework:<role>`.
+Codex reads the same `.claude-plugin/` manifest, Cursor and Grok Bot read `.cursor-plugin/`, and
+Antigravity CLI installs it with `agy plugin install https://github.com/brainrc/gatework`. In
+Claude Code the roles are named `gatework:<role>`. Grok Bot's plugin route brings skills; guard
+hooks stay unsupported. Pick one route (plugin or `brainrc apply`) so skills do not load twice.
 
 ## Extend it from your own pack
 
