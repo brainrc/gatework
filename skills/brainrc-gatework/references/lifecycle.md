@@ -66,7 +66,9 @@ one `gate_rework.spec` per revision round).
 
 **2 · plan**: the architect writes the approach and the task list. Each task names its
 agent, the files it may touch, and the criteria it satisfies. Any new dependency or
-public API change must be called out at the top of `plan.md`.
+public API change must be called out at the top of `plan.md`. If `brainrc-pstack-architect`
+is installed, the architect may use it, or `brainrc-pstack-arena` for a contested design
+([pstack.md](pstack.md)). Output stays `plan.md`. The Plan gate is unchanged.
 
 **3 · implement**: loop over tasks in order (see the per-task loop in [SKILL.md](../SKILL.md)).
 
@@ -75,7 +77,9 @@ approved targets). Map every acceptance criterion to
 evidence in `verify.md`, written from `templates/verify.md`: its `## Checks` and
 `## Acceptance criteria` sections, criteria columns `Criterion | Evidence | Result`. Each of the packs'
 Unavailable gates (`extensions.md`) gets a `## Checks` row with Result `not run, unavailable`; name
-them in the verifier's dispatch. Any `fail` → back to `implement` with a new fix task (counts as a retry).
+them in the verifier's dispatch. If `brainrc-pstack-principle-prove-it-works` is installed,
+apply it ([pstack.md](pstack.md)). Write only `verify.md`. Any `fail` → back to `implement`
+with a new fix task (counts as a retry).
 
 **5 · document**: first apply the spec's delta to the living specs:
 `python3 <skill>/scripts/living_specs.py apply specs/<slug>/spec.md` (`check` first if unsure).
