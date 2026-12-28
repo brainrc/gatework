@@ -23,7 +23,7 @@ import brainrc  # noqa: E402
 
 # docs/schemas: validate checks pack.toml against core's schema (core 0.8.13 and later).
 CORE_FILES = ("rules", "overrides", "harnesses.toml", "VERSION", "CHANGELOG.md", "docs/schemas")
-HARNESS_HOMES = (".claude", ".codex", ".config/opencode", ".gemini/config", ".cursor")
+HARNESS_HOMES = (".claude", ".codex", ".config/opencode", ".gemini/config", ".cursor", "agent-data")
 HARNESS_VARS = ("XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME")
 PACK_IGNORE = shutil.ignore_patterns(".git", "tests", "__pycache__", "*.local.*")
 

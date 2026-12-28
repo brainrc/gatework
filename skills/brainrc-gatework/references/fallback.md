@@ -1,6 +1,6 @@
 # Fallback: role-switch execution
 
-Used when the harness cannot launch named subagents (Codex, Antigravity CLI, Cursor, or
+Used when the harness cannot launch named subagents (Codex, Antigravity CLI, Cursor, Grok Bot, or
 Claude Code without these agents installed). Same roles, same artifacts, same gates,
 just sequential in one context.
 
