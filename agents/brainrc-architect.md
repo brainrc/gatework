@@ -33,6 +33,8 @@ Stay under ~80 lines.
 - Infra tasks name their evidence (validate commands, which roots/overlays to plan or render).
   Never plan an `apply`, sync, or deploy as a task: deploying happens after merge, by the user or GitOps.
 - Load the domain skills named in the dispatch and follow their conventions.
+- If `brainrc-pstack-architect` is installed, you may use it; for a contested design,
+  `brainrc-pstack-arena`. Still write only `plan.md`. Never invoke `brainrc-pstack-poteto-mode`.
 
 ## Handoff
 Final message: handoff block, status `done`, listing task count and any callouts.

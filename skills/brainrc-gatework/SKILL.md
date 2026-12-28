@@ -14,7 +14,8 @@ Load references only when the step needs them:
 [guardrails](references/guardrails.md) · [efficiency](references/efficiency.md) ·
 [fallback](references/fallback.md) · [campaign](references/campaign.md) ·
 [connectors](references/connectors.md) · [watch](references/watch.md) · [measure](references/measure.md) ·
-[planning](references/planning.md) (`/brainrc-plan`). Templates are in `templates/`.
+[planning](references/planning.md) (`/brainrc-plan`) · [pstack](references/pstack.md) (only when
+`brainrc/pstack` is installed). Templates are in `templates/`.
 
 ## Roles
 
@@ -149,12 +150,16 @@ At any size, even an `inline` run, it runs as a subagent, or, with no subagent t
 new-session stop (`fallback.md`), never in the engine's own context. Merge both findings lists. CRITICAL/HIGH (step 4) → add fix
 tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.reviews`
 (`first_pass` +1 when a review returns no CRITICAL/HIGH).
+If `brainrc-pstack-interrogate` is installed, run it as an extra advisory reviewer
+([pstack.md](references/pstack.md)). It never replaces `brainrc-code-reviewer`. Rewrite its
+findings in Gatework severity format and list them as advisory.
 
 ## Deliver stage
 
 1. First grade the diff (`run_gates.py grade --base <base>`) and keep the higher of it and
    `state.risk` (`sizing.md` § Risk); the gate shows that grade. On a high-risk run, then follow
    the brainrc-blast-radius skill: the gate shows its summary and every `not checked` row.
+   Keep that skill. Do not also run `brainrc-pstack-blast-radius`.
    Present the Deliver gate with every outward action verbatim (branch, PR title/body
    path, ticket comment, status change), plus any pack Deliver checks, each marked done,
    not applicable, or not run, and the findings of pack reviewers without veto, as advisory.
@@ -176,7 +181,9 @@ tasks `F1..`, run them as above, re-review only the fix diff. Track `metrics.rev
      the PR opens.
 3. Write `retro.md` from the template: fill metrics from state, ask the three reflection
    questions (answers optional), propose improvements (a correction the user made: the
-   brainrc-correct skill's fix, as a proposal). Then enter `watch` per
+   brainrc-correct skill's fix, as a proposal). If `brainrc-pstack-create-verification-skill`
+   is installed, propose it here when the project has no verification skill
+   ([pstack.md](references/pstack.md)). Then enter `watch` per
    `watch.md` § Enter, or set `stage: done`.
 
 ## Auto mode
@@ -226,6 +233,7 @@ refused: log `live target refused`, continue offline with `targets: {}`.
 
 - Obey `guardrails.md`: stop conditions, outward actions, untrusted content, secrets.
 - Obey `efficiency.md`: output to `.runs/`, read summaries, paths not contents.
+- Never invoke `brainrc-pstack-poteto-mode`. Optional pstack skills: [pstack.md](references/pstack.md).
 - After a gate is approved, edit its artifact yourself only for wording or path fixes that change
   no criterion's or task's meaning. Log each in `log.md` as a spec change after approval and list
   it at the Deliver gate. Anything else goes back through the owning role and its gate.

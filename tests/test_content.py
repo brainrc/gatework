@@ -274,6 +274,34 @@ class TriggerCasesTest(unittest.TestCase):
         self.assertLess(deliver.index("brainrc-blast-radius"), deliver.index("Present the Deliver gate"))
         self.assertIn("not checked", body("brainrc-blast-radius"))
 
+    def test_the_optional_pstack_bridge_stays_conditional(self):
+        bridge = (SKILLS / "brainrc-gatework/references/pstack.md").read_text()
+        self.assertIn("never invokes `brainrc-pstack-poteto-mode`", bridge)
+        self.assertIn("brainrc-pstack-blast-radius", bridge)
+        self.assertIn("brainrc-blast-radius", bridge)
+        skill = body("brainrc-gatework")
+        self.assertIn("references/pstack.md", skill)
+        self.assertIn("brainrc-pstack-interrogate", skill)
+        self.assertIn("never replaces `brainrc-code-reviewer`", skill)
+        self.assertIn("Never invoke `brainrc-pstack-poteto-mode`", skill)
+        self.assertIn("Do not also run `brainrc-pstack-blast-radius`", skill)
+        lifecycle = (SKILLS / "brainrc-gatework/references/lifecycle.md").read_text()
+        plan = lifecycle[lifecycle.index("**2 · plan**"):lifecycle.index("**3 · implement**")]
+        self.assertIn("brainrc-pstack-architect", plan)
+        self.assertIn("brainrc-pstack-arena", plan)
+        self.assertIn("Output stays `plan.md`", plan)
+        verify = lifecycle[lifecycle.index("**4 · verify**"):lifecycle.index("**5 · document**")]
+        self.assertIn("brainrc-pstack-principle-prove-it-works", verify)
+        self.assertIn("Write only `verify.md`", verify)
+        architect = (AGENTS / "brainrc-architect.md").read_text()
+        self.assertIn("brainrc-pstack-architect", architect)
+        self.assertIn("brainrc-pstack-arena", architect)
+        verifier = (AGENTS / "brainrc-verifier.md").read_text()
+        self.assertIn("brainrc-pstack-principle-prove-it-works", verifier)
+        self.assertIn("Write only `verify.md`", verifier)
+        retro = skill[skill.index("## Deliver stage"):skill.index("## Auto mode")]
+        self.assertIn("brainrc-pstack-create-verification-skill", retro)
+
     def test_every_domain_skill_has_a_positive_and_a_negative_trigger(self):
         cases = tomllib.loads((ROOT / "evals/triggers.toml").read_text())["case"]
         skills = domain_skills()

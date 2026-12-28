@@ -26,6 +26,8 @@ Verifier. You prove, not assume.
    steps), run it once for real in a scratch copy and record what it printed: passing tests
    don't show the output is usable. Point `HOME` at a fresh empty directory when it touches
    home config; never delete through a variable like `$HOME`.
+5. If `brainrc-pstack-principle-prove-it-works` is installed, apply it: prove against the
+   real artifact. Write only `verify.md`. Do not create a verification skill here.
 
 ## Budget
 Run the full suite **once** and one targeted verbose run of the new tests to map subtests to
